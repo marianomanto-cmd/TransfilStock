@@ -2,6 +2,7 @@ import { Check, ChevronDown, LogOut, Menu as IconoMenu, RotateCcw, ScanLine, Sea
 import { DropdownMenu } from "radix-ui";
 import { type ReactNode, useEffect, useState } from "react";
 import { toast } from "sonner";
+import { accionesDe } from "@/components/stock/hallazgo";
 import { Boton } from "@/components/ui/boton";
 import { Enlace } from "@/components/ui/enlace";
 import { Hoja } from "@/components/ui/hoja";
@@ -20,7 +21,7 @@ import { Marca, Nombre } from "./marca";
 import { INICIO, type Item, MENU, PESTANAS, RECORRIDO, activo } from "./menu";
 
 export function Cascaron({ children }: { children: ReactNode }) {
-  const { b } = useStock();
+  const { b, puedo } = useStock();
   const [buscando, setBuscando] = useState(false);
   const [menu, setMenu] = useState(false);
   useEffect(() => {
@@ -33,11 +34,11 @@ export function Cascaron({ children }: { children: ReactNode }) {
     addEventListener("keydown", tecla);
     return () => removeEventListener("keydown", tecla);
   }, []);
-  // Con un lector de mano, cualquier pantalla abre lo que se escanee.
+  // Con un lector de mano, cualquier pantalla abre lo que se escanee: una OC para entregar, un cajón para contar.
   useLector((t) => {
     const h = abrirCodigo(b, t);
     sonar(h ? "leido" : "mal");
-    if (h) ir(h.ruta);
+    if (h) ir(accionesDe(b, puedo, h)[0].ruta);
     else toast.error(`No hay nada con el código «${t}»`);
   });
   return (

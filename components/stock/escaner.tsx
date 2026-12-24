@@ -67,7 +67,7 @@ export function Camara({ alLeer, className }: { alLeer: (texto: string) => void;
   }, [prendida]);
 
   return (
-    <div className={cn("relative grid aspect-[4/3] w-full place-items-center overflow-hidden rounded-xl bg-tinta text-white", className)}>
+    <div className={cn("relative grid aspect-[4/3] w-full md:aspect-video place-items-center overflow-hidden rounded-xl bg-tinta text-white", className)}>
       <video ref={video} muted playsInline className={cn("absolute inset-0 size-full object-cover", estado !== "lista" && "invisible")} />
       {estado === "lista" ? (
         <>

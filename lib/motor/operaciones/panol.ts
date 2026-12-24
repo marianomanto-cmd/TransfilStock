@@ -5,7 +5,7 @@ import { cantidad as cant } from "@/lib/formato";
 import type { Articulo, Destino, Factura, Lote, Movimiento, TipoDocumento, TipoMovimiento, Vale } from "../tipos";
 import { actualizarFactura, cruzarPendientes, cruzarRenglon } from "./compras";
 import { faltaLlegar } from "../consultas";
-import { esHerramienta } from "./gestion";
+import { esHerramienta, prestadas } from "./gestion";
 import { type Contexto, mismoDestino, operacion, positiva } from "./nucleo";
 
 /* ---------- inventario del primer día ---------- */
@@ -573,16 +573,18 @@ export const abrirConteo = operacion((c, a: { motivo: string; renglones: { artic
   const numero = String(c.b.siguiente("conteo", 61));
   const id = `CO${numero}`;
   c.b.conteos.agregar({ id, numero, motivo: a.motivo, fecha: c.fecha, creadoPor: c.usuario.id, estado: "abierto" });
-  for (const r of a.renglones)
-    c.b.renglonesConteo.agregar({
-      id: c.id("RK"),
-      conteoId: id,
-      articuloId: c.articulo(r.articuloId).id,
-      ubicacionId: r.ubicacionId,
-      vuelta: 1,
-      estado: "sin contar",
-    });
-  return { conteoId: id, numero };
+  const renglones = a.renglones.map(
+    (r) =>
+      c.b.renglonesConteo.agregar({
+        id: c.id("RK"),
+        conteoId: id,
+        articuloId: c.articulo(r.articuloId).id,
+        ubicacionId: r.ubicacionId,
+        vuelta: 1,
+        estado: "sin contar",
+      }).id,
+  );
+  return { conteoId: id, numero, renglones };
 });
 
 export const cargarConteo = operacion((c, a: { conteoId: string; contado: Record<string, number> }) => {
@@ -594,7 +596,9 @@ export const cargarConteo = operacion((c, a: { conteoId: string; contado: Record
     const contado = a.contado[r.id];
     if (contado == null || (r.estado !== "sin contar" && r.estado !== "recontar")) continue;
     if (!(contado >= 0)) throw new ErrorDeStock("Lo contado no puede ser menor que cero.");
-    const sistema = b.existencias.get(`${r.articuloId}|${r.ubicacionId}`)?.cantidad ?? 0;
+    // Lo prestado sigue siendo del pañol, pero no está en su lugar para contarlo.
+    const afuera = b.articulos.de(r.articuloId).ubicacionId === r.ubicacionId ? prestadas(c, r.articuloId) : 0;
+    const sistema = r3((b.existencias.get(`${r.articuloId}|${r.ubicacionId}`)?.cantidad ?? 0) - afuera);
     b.renglonesConteo.cambiar(r.id, {
       contado: r3(contado),
       sistema,

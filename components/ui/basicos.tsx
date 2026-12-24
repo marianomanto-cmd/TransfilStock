@@ -1,5 +1,5 @@
 import { ArrowLeft, CircleAlert, CircleCheck, Info, TriangleAlert, type LucideIcon } from "lucide-react";
-import { Fragment, type ReactNode } from "react";
+import { Fragment, type ReactNode, useEffect, useRef } from "react";
 import { cn } from "@/lib/estilo";
 import { conConsulta } from "@/lib/estado/ruta";
 import { cantidad as conUnidad } from "@/lib/formato";
@@ -121,8 +121,14 @@ export function Dato({ nombre, children, className }: { nombre: string; children
 
 /** Vistas de una misma pantalla. Viven en la dirección, así se pueden compartir. */
 export function Pestanas({ opciones, actual, campo = "ver" }: { opciones: { id: string; nombre: string; cuantos?: number }[]; actual: string; campo?: string }) {
+  const barra = useRef<HTMLElement>(null);
+  // En el celular la elegida puede haber quedado fuera de la vista.
+  useEffect(() => {
+    const a = barra.current?.querySelector<HTMLElement>("[aria-current]");
+    if (a && barra.current) barra.current.scrollLeft = a.offsetLeft - (barra.current.clientWidth - a.offsetWidth) / 2;
+  }, [actual]);
   return (
-    <nav className="-mx-4 mb-4 flex gap-1 overflow-x-auto px-4 [scrollbar-width:none] md:mx-0 md:px-0">
+    <nav ref={barra} className="relative -mx-4 mb-4 flex gap-1 overflow-x-auto px-4 [scrollbar-width:none] md:mx-0 md:px-0">
       {opciones.map((o, i) => (
         <Enlace
           key={o.id}

@@ -18,7 +18,7 @@ export interface Columna<F> {
   numero?: boolean;
   className?: string;
   /** en el celular cada fila es una tarjeta: dónde va este dato */
-  movil?: "titulo" | "detalle" | "extremo" | "dato" | "no";
+  movil?: "titulo" | "detalle" | "extremo" | "dato" | "pie" | "no";
   /** nada en el celular si el dato no dice nada */
   siHay?: (f: F) => boolean;
 }
@@ -76,14 +76,15 @@ export function Tabla<F extends object>({ filas, columnas, clave, ruta, orden: i
       </div>
       <ul className="divide-y divide-linea md:hidden">
         {visibles.map((f) => {
-          const datos = en("dato").filter((c) => !c.siHay || c.siHay(f));
+          const van = (d: Columna<F>["movil"]) => en(d).filter((c) => !c.siHay || c.siHay(f));
+          const datos = van("dato");
           return (
             <li key={clave(f)} onClick={abrir(f)} className={cn("px-4 py-3.5", ruta?.(f) && "cursor-pointer active:bg-fondo")}>
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0 flex-1">{en("titulo").map((c) => <div key={c.titulo}>{c.celda(f)}</div>)}</div>
-                {en("extremo").map((c) => <div key={c.titulo} className="shrink-0 text-right">{c.celda(f)}</div>)}
+                {van("extremo").map((c) => <div key={c.titulo} className="shrink-0 text-right">{c.celda(f)}</div>)}
               </div>
-              {en("detalle").map((c) => <div key={c.titulo} className="mt-1 text-[15px] text-piedra">{c.celda(f)}</div>)}
+              {van("detalle").map((c) => <div key={c.titulo} className="mt-1 text-[15px] text-piedra">{c.celda(f)}</div>)}
               {!!datos.length && (
                 <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1.5 text-sm">
                   {datos.map((c) => (
@@ -94,6 +95,7 @@ export function Tabla<F extends object>({ filas, columnas, clave, ruta, orden: i
                   ))}
                 </dl>
               )}
+              {van("pie").map((c) => <div key={c.titulo} className="mt-3">{c.celda(f)}</div>)}
             </li>
           );
         })}

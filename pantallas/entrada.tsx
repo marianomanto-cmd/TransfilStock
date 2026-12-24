@@ -3,7 +3,6 @@ import { Marca, Nombre } from "@/components/cascaron/marca";
 import { Figura } from "@/components/stock/figura";
 import { CATALOGO } from "@/lib/catalogo";
 import { PERSONAS } from "@/lib/demo/maestros";
-import { ir } from "@/lib/estado/ruta";
 import { tienda } from "@/lib/estado/tienda";
 import { cn } from "@/lib/estilo";
 import { ROLES } from "@/lib/motor/permisos";
@@ -24,10 +23,8 @@ function Chico({ familia, className }: { familia: string; className?: string }) 
 
 /** La puerta de la demo: la cajonera del pañol, y cada puesto es un cajón. */
 export function Entrada() {
-  const entrar = (rol: Rol) => {
-    tienda.entrar(PERSONAS.find((p) => p.usuario && p.rol === rol)!.id);
-    ir("/", { reemplazar: true });
-  };
+  // La dirección queda como estaba: quien llegó por un QR o por un enlace sigue ahí.
+  const entrar = (rol: Rol) => tienda.entrar(PERSONAS.find((p) => p.usuario && p.rol === rol)!.id);
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-[1240px] flex-col px-4 pt-5 pb-8 md:px-8 md:pt-8">
       <p className="flex items-center gap-2.5">

@@ -3,7 +3,7 @@ import { type Base, catalogoDe, r3 } from "./base";
 import { leer as leerCodigo } from "./leer";
 import { CATALOGO, armar, plano } from "@/lib/catalogo";
 import { diasEntre, mes as mesDe, sumarMeses } from "@/lib/fechas";
-import type { Ajuste, Articulo, Destino, Movimiento, NotaPedido, Oc, Recepcion, RenglonNota, TipoMovimiento, Vale } from "./tipos";
+import type { Ajuste, Articulo, Conteo, Destino, Movimiento, NotaPedido, Oc, Recepcion, RenglonNota, TipoMovimiento, Ubicacion, Vale } from "./tipos";
 
 export const anulado = (m: Movimiento) => !!(m.anuladoPor || m.anulaA);
 const suma = <F>(filas: F[], de: (f: F) => number) => filas.reduce((s, f) => s + de(f), 0);
@@ -642,6 +642,66 @@ export function exactitud(b: Base) {
       return { conteo: k, contados: rs.length, bien: rs.filter((r) => r.contado === r.sistema).length };
     })
     .sort((x, y) => x.conteo.contadoEl!.localeCompare(y.conteo.contadoEl!));
+}
+
+/** Las partes en que se cuenta el pañol: una columna de cajones, un módulo de estantes, la jaula. */
+export const parteDe = (u: Ubicacion) => `${u.estante}-${u.columna}`;
+export const nombreParte = (u: Pick<Ubicacion, "estante" | "columna" | "tipo">) =>
+  u.tipo === "jaula" ? `Jaula ${u.estante}` : u.tipo === "piso" ? `Piso ${u.estante}` : `${u.tipo === "rack" ? "Rack" : "Estantería"} ${u.estante}, ${u.tipo === "estante" ? "módulo" : "columna"} ${u.columna}`;
+
+const porLugar = (b: Base) => (x: { articuloId: string; ubicacionId: string }, y: { articuloId: string; ubicacionId: string }) =>
+  x.ubicacionId.localeCompare(y.ubicacionId, "es", { numeric: true }) || b.articulos.de(x.articuloId).codigo.localeCompare(b.articulos.de(y.articuloId).codigo);
+
+/** Qué se cuenta en un lugar, en una parte o de un artículo: lo que hay y lo que debería haber. */
+export function paraContar(b: Base, donde: { articulo?: string | null; lugar?: string | null; parte?: string | null }) {
+  const r = new Map<string, { articuloId: string; ubicacionId: string }>();
+  const sumar = (articuloId: string, ubicacionId: string) => r.set(`${articuloId}|${ubicacionId}`, { articuloId, ubicacionId });
+  if (donde.articulo) {
+    const a = b.articulos.get(donde.articulo);
+    if (!a) return [];
+    for (const e of b.existencias.por("articuloId", a.id)) if (e.cantidad) sumar(a.id, e.ubicacionId);
+    if (!r.size) sumar(a.id, a.ubicacionId);
+  } else {
+    const va = (id: string) => {
+      const u = b.ubicaciones.get(id);
+      return !!u && (donde.lugar ? u.id === donde.lugar : parteDe(u) === donde.parte);
+    };
+    for (const a of activos(b)) if (va(a.ubicacionId)) sumar(a.id, a.ubicacionId);
+    for (const e of b.existencias.todas()) if (e.cantidad && va(e.ubicacionId)) sumar(e.articuloId, e.ubicacionId);
+  }
+  return [...r.values()].sort(porLugar(b));
+}
+
+/** Todas las partes del pañol, con cuánto hay para contar y cuándo se contó por última vez. */
+export function partesDelPanol(b: Base) {
+  const partes = new Map<string, { id: string; estante: string; columna: number; nombre: string; articulos: number; ultimo?: string }>();
+  for (const u of b.ubicaciones.todas()) if (!partes.has(parteDe(u))) partes.set(parteDe(u), { id: parteDe(u), estante: u.estante, columna: u.columna, nombre: nombreParte(u), articulos: 0 });
+  const suma = (id: string, mapa: Map<string, number>) => {
+    const u = b.ubicaciones.get(id);
+    if (u) mapa.set(parteDe(u), (mapa.get(parteDe(u)) ?? 0) + 1);
+  };
+  const hay = new Map<string, number>();
+  for (const a of activos(b)) suma(a.ubicacionId, hay);
+  for (const [id, n] of hay) partes.get(id)!.articulos = n;
+  for (const k of b.conteos.todas()) {
+    if (!k.contadoEl) continue;
+    const contados = new Map<string, number>();
+    for (const r of b.renglonesConteo.por("conteoId", k.id)) suma(r.ubicacionId, contados);
+    // Contar un artículo suelto no es haber contado la columna.
+    for (const [id, n] of contados) {
+      const p = partes.get(id)!;
+      if (n * 2 > p.articulos && (p.ultimo ?? "") < k.contadoEl) p.ultimo = k.contadoEl;
+    }
+  }
+  return [...partes.values()];
+}
+
+/** El conteo que ya tiene a este artículo y todavía no se resolvió. */
+export function conteoEnCurso(b: Base, articuloId: string): Conteo | undefined {
+  for (const r of b.renglonesConteo.por("articuloId", articuloId)) {
+    const k = b.conteos.de(r.conteoId);
+    if (k.estado !== "aprobado" && (k.estado === "abierto" ? r.estado === "recontar" || r.estado === "sin contar" : r.estado === "contado")) return k;
+  }
 }
 
 /** Los lugares donde no hay nada ni se guarda nada de costumbre. */

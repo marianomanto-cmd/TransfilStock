@@ -96,10 +96,16 @@ function Preparar({ v }: { v: Vale }) {
   const cambiar = (n: Linea) => setLineas(lineas.map((x) => (x.articuloId === n.articuloId ? n : x)));
   const tildar = (articuloId: string, si: boolean) => {
     if (si && !juntos.length && v.estado === "pedido") hacer("prepararVale", { valeId: v.id });
+    // Si las unidades que hay son justo las que piden, no hay nada para elegir.
+    const a = b.articulos.de(articuloId);
+    const r = pedido.get(articuloId);
+    const unidades = a.control === "s" ? b.series.por("articuloId", a.id).filter((s) => s.estado === "stock") : [];
+    if (si && r && unidades.length && unidades.length <= r.cantidad - r.entregada) setLineas((ls) => ls.map((l) => (l.articuloId === a.id && !l.series.length ? lineaDe(a, null, unidades.map((s) => s.id)) : l)));
     setJuntos(si ? [...juntos, articuloId] : juntos.filter((x) => x !== articuloId));
   };
-  const serie = con.find((l) => b.articulos.de(l.articuloId).control === "s" && !l.series.length);
-  const falta = !salen.length ? (serie && con.length === 1 ? "Elegí qué unidad sale" : "No hay nada para entregar") : !persona ? "Elegí quién retira" : "";
+  const sinElegir = con.filter((l) => b.articulos.de(l.articuloId).control === "s" && !l.series.length);
+  const serie = sinElegir.find((l) => juntos.includes(l.articuloId)) ?? sinElegir[0];
+  const falta = serie && (con.length === 1 || juntos.includes(serie.articuloId)) ? "Elegí qué unidad sale" : !salen.length ? "No hay nada para entregar" : !persona ? "Elegí quién retira" : "";
   const entregar = () =>
     hacer(
       "entregar",

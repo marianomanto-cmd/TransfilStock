@@ -12,6 +12,11 @@ const CARGAS: Record<string, Carga> = {
   "vales/nuevo": () => import("./vale-nuevo"),
   "vales/:id": () => import("./vale"),
   devolver: () => import("./devolver"),
+  contar: () => import("./contar"),
+  "contar/:id": () => import("./contar"),
+  prestamos: () => import("./prestamos"),
+  escanear: () => import("./escanear"),
+  "q/:id": () => import("./q"),
 };
 export const PANTALLAS: Record<string, P | undefined> = Object.fromEntries(Object.entries(CARGAS).map(([k, c]) => [k, lazy(c)]));
 

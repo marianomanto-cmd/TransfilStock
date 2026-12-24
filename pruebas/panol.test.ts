@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { papelesDeMuestra } from "@/lib/demo/documentos";
 import { sembrar } from "@/lib/demo/semillas";
 import { ejecutar } from "@/lib/motor";
-import { consumoOc, enCamino, prestado } from "@/lib/motor/consultas";
+import { consumoOc, conteoEnCurso, enCamino, paraContar, partesDelPanol, prestado } from "@/lib/motor/consultas";
 import { articulo, baseDePrueba, hacer, pesos } from "./base";
 
 const alSector = { tipo: "sector", id: "armado" } as const;
@@ -83,5 +83,56 @@ describe("entrega inmediata", () => {
     expect(b.vales.de(vale.id).estado).toBe("entregado");
     expect(b.series.de(r.series[0]).destino).toMatchObject({ tipo: "oc", id: "1043" });
     expect(consumoOc(b, "1043").find((x) => x.articulo.id === pedido.articuloId)?.cantidad).toBe(1);
+  });
+});
+
+describe("contar", () => {
+  test("lo prestado no aparece como faltante, y lo que falta de verdad sí", () => {
+    const b = baseDePrueba();
+    const id = articulo(b, "HER-MAN", ["LLAVE-COMB", "17"]);
+    hacer(b, "panol", "cargarInicial", { articuloId: id, cantidad: 5, precio: pesos(100) });
+    hacer(b, "panol", "prestar", { articuloId: id, personaId: "taller", cantidad: 2, vence: "2026-12-12" });
+    const contar = (n: number) => {
+      const { conteoId, renglones } = hacer(b, "panol", "abrirConteo", { motivo: "x", renglones: paraContar(b, { articulo: id }) });
+      expect(renglones).toHaveLength(1);
+      return { conteoId, renglon: renglones[0], ...hacer(b, "panol", "cargarConteo", { conteoId, contado: { [renglones[0]]: n } }) };
+    };
+    expect(contar(3).conDiferencia).toBe(0);
+    expect(conteoEnCurso(b, id)).toBeUndefined();
+
+    const falta = contar(2);
+    expect(falta.conDiferencia).toBe(1);
+    expect(conteoEnCurso(b, id)?.id).toBe(falta.conteoId);
+    hacer(b, "administracion", "resolverConteo", { conteoId: falta.conteoId, decisiones: { [falta.renglon]: "ajustar" } });
+    expect(b.articulos.de(id)).toMatchObject({ existencia: 4, valor: pesos(400) });
+    expect(prestado(b, id)).toBe(2);
+    expect(conteoEnCurso(b, id)).toBeUndefined();
+  });
+
+  test("una parte junta lo que se guarda ahí y lo que quedó de paso, y anota cuándo se contó", () => {
+    const b = baseDePrueba();
+    b.ubicaciones.agregar({ id: "B-01-1", estante: "B", columna: 1, nivel: 1, tipo: "cajon" });
+    const [uno, dos, tres] = [articulo(b, "TOAC", ["", "M06", 40, "", ""], "A-01-1"), articulo(b, "TOAC", ["", "M08", 40, "", ""], "A-01-2"), articulo(b, "TOAC", ["", "M10", 40, "", ""], "B-01-1")];
+    for (const id of [uno, dos, tres]) hacer(b, "panol", "cargarInicial", { articuloId: id, cantidad: 100, precio: pesos(1) });
+    hacer(b, "panol", "trasladar", { articuloId: tres, desdeId: "B-01-1", haciaId: "A-01-3", cantidad: 30 });
+    const parte = paraContar(b, { parte: "A-1" });
+    expect(parte).toEqual([
+      { articuloId: uno, ubicacionId: "A-01-1" },
+      { articuloId: dos, ubicacionId: "A-01-2" },
+      { articuloId: tres, ubicacionId: "A-01-3" },
+    ]);
+    expect(paraContar(b, { lugar: "A-01-3" })).toEqual([{ articuloId: tres, ubicacionId: "A-01-3" }]);
+    expect(paraContar(b, { articulo: tres })).toHaveLength(2);
+
+    const ultimo = () => partesDelPanol(b).find((p) => p.id === "A-1")!.ultimo;
+    const contar = (renglones: typeof parte, n: number[]) => {
+      const k = hacer(b, "panol", "abrirConteo", { motivo: "x", renglones });
+      return hacer(b, "panol", "cargarConteo", { conteoId: k.conteoId, contado: Object.fromEntries(k.renglones.map((r, i) => [r, n[i]])) });
+    };
+    // Contar un cajón solo no es haber contado la columna.
+    contar(paraContar(b, { articulo: uno }), [100]);
+    expect(ultimo()).toBeUndefined();
+    contar(parte, [100, 100, 30]);
+    expect(ultimo()).toBe("2026-12-10T09:00");
   });
 });
