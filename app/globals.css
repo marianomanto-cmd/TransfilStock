@@ -1,0 +1,153 @@
+@import "tailwindcss";
+
+@theme {
+  --color-tinta: #1c1917;
+  --color-piedra: #69625c;
+  --color-tenue: #767069;
+  --color-fondo: #f5f5f4;
+  --color-hoja: #ffffff;
+  --color-linea: #e7e5e4;
+  --color-linea-fuerte: #d0ccc9;
+  --color-naranja: #e8833a;
+  --color-naranja-fuerte: #db7327;
+  --color-naranja-claro: #fdf2e8;
+  --color-naranja-texto: #9c4a0c;
+  --color-verde: #256033;
+  --color-verde-claro: #e7f2e9;
+  --color-rojo: #a11f18;
+  --color-rojo-claro: #fbeae8;
+  --color-ambar: #7a4d00;
+  --color-ambar-claro: #fbf1d8;
+  --color-madera: #3a332e;
+  --color-cajon: #f6f2ee;
+
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+  --shadow-hoja: 0 18px 50px -12px rgb(28 25 23 / 0.35);
+  --animate-subir: subir 0.18s ease-out;
+  --animate-aparecer: aparecer 0.12s ease-out;
+
+  @keyframes subir {
+    from {
+      transform: translateY(18px);
+      opacity: 0;
+    }
+  }
+  @keyframes leer {
+    from {
+      transform: translateY(-4rem);
+    }
+    to {
+      transform: translateY(26rem);
+    }
+  }
+  @keyframes aparecer {
+    from {
+      opacity: 0;
+    }
+  }
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    background: var(--color-fondo);
+    color: var(--color-tinta);
+    font-feature-settings: "cv05", "ss03";
+    -webkit-tap-highlight-color: transparent;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-tinta);
+    outline-offset: 2px;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  button,
+  [role="button"],
+  a {
+    touch-action: manipulation;
+  }
+  button:not(:disabled),
+  [role="button"],
+  select {
+    cursor: pointer;
+  }
+  input[type="number"]::-webkit-inner-spin-button {
+    display: none;
+  }
+}
+
+@layer components {
+  .figura {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.4;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+  }
+  .figura .f {
+    fill: var(--lleno, #dcd5ce);
+  }
+  .figura .h {
+    fill: var(--hueco, #fff);
+  }
+
+  /* La pared de cajones del pañol: marco oscuro, frentes claros y un portaetiquetas. */
+  .cajonera {
+    background: var(--color-madera);
+    border-radius: 14px;
+  }
+  .cajon {
+    --hueco: var(--color-cajon);
+    position: relative;
+    border-radius: 5px;
+    background: linear-gradient(#f6f2ee, #e6e0da);
+    box-shadow:
+      inset 0 2px 0 #fff,
+      inset 0 -3px 0 #c5bdb5;
+    transition:
+      transform 0.14s ease-out,
+      box-shadow 0.14s ease-out;
+  }
+  .cajon-abre:hover,
+  .cajon-abre:focus-visible {
+    transform: translateY(3px) scale(1.015);
+    box-shadow:
+      inset 0 2px 0 #fff,
+      inset 0 -3px 0 #c5bdb5,
+      0 12px 18px -4px rgb(0 0 0 / 0.55);
+    z-index: 1;
+  }
+  .etiqueta {
+    border: 1px solid #b9b0a8;
+    border-radius: 3px;
+    background: #fff;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 10mm;
+  }
+  body {
+    background: #fff;
+  }
+  .no-imprimir {
+    display: none !important;
+  }
+}
