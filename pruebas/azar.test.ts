@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { type Base, ErrorDeStock } from "@/lib/motor";
 import { importeRecibido, recalcular } from "@/lib/motor/costos";
-import { costoOc, equacion } from "@/lib/motor/consultas";
+import { consumoDelMes, costoOc, equacion } from "@/lib/motor/consultas";
 import { r3 } from "@/lib/motor/base";
 import { articulo, baseDePrueba, hacer, pesos } from "./base";
 
@@ -52,6 +52,8 @@ function controlar(b: Base) {
   expect(dic.total.inicial).toBe(nov.total.final);
   expect(dic.total.final).toBe(stock);
   for (const l of [...nov.rubros, ...dic.rubros]) expect(l.inicial + l.compras - l.consumos + l.ajustes).toBe(l.final);
+  // Lo que se repartió entre las OC y los sectores es lo mismo que dice la cuenta.
+  expect(consumoDelMes(b, "2026-12").reduce((s, x) => s + x.importe, 0)).toBe(dic.total.consumos);
 }
 
 describe("secuencias al azar", () => {

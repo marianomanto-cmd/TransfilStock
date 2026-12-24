@@ -3,7 +3,7 @@
  * devuelve estos datos, que ya se conocen, en vez de pedírselos a una IA.
  */
 import type { Base } from "@/lib/motor";
-import type { Tratamiento } from "@/lib/motor/tipos";
+import type { IngresoChapa, Tratamiento } from "@/lib/motor/tipos";
 import { NUMERACION } from "./semillas";
 
 export interface RenglonPapel {
@@ -98,4 +98,12 @@ export function papelesDeMuestra(b: Base, desde: string): PapelDeMuestra[] {
       renglones: b.renglonesRecepcion.por("recepcionId", repetido.id).map((r) => ({ texto: r.texto, cantidad: r.segunPapel, unidad: b.articulos.de(r.articuloId).unidad })),
     },
   ];
+}
+
+/** Una factura para probar el cruce de la chapa. La galvanizada viene con kilos de más. */
+export function facturaDeChapaDeMuestra(x: IngresoChapa) {
+  const galvanizada = x.material.startsWith("Galv");
+  const kilos = galvanizada ? x.kilos + 12 : x.kilos;
+  const porKilo = galvanizada ? 265_000 : x.material.startsWith("AISI") ? 930_000 : 195_000;
+  return { numero: `0005-000${19_000 + (Number(x.remito.slice(-3)) % 1000)}`, kilos, importe: kilos * porKilo };
 }

@@ -1,6 +1,6 @@
 import { Check, ChevronDown, LogOut, Menu as IconoMenu, RotateCcw, ScanLine, Search, Wifi, WifiOff } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { accionesDe } from "@/components/stock/hallazgo";
 import { Boton } from "@/components/ui/boton";
@@ -17,6 +17,7 @@ import { abrirCodigo } from "@/lib/motor/consultas";
 import { NOMBRE_ROL, ROLES } from "@/lib/motor/permisos";
 import { sonar } from "@/lib/sonido";
 import { Buscador } from "./buscador";
+import { Reiniciar } from "./reiniciar";
 import { Marca, Nombre } from "./marca";
 import { INICIO, type Item, MENU, PESTANAS, RECORRIDO, activo } from "./menu";
 
@@ -105,13 +106,20 @@ function Navegacion({ onIr, amplia }: { onIr?: () => void; amplia?: boolean }) {
 }
 
 function Lateral() {
+  const { camino } = useRuta();
+  const lista = useRef<HTMLDivElement>(null);
+  // Con todos los permisos el menú no entra entero: que se vea dónde estás.
+  useEffect(() => {
+    const aca = lista.current?.querySelector<HTMLElement>("[aria-current]");
+    aca?.scrollIntoView({ block: "nearest" });
+  }, [camino]);
   return (
     <aside className="no-imprimir sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-linea bg-hoja md:flex">
       <Enlace href="/" className="flex h-16 shrink-0 items-center gap-2.5 px-5">
         <Marca />
         <Nombre />
       </Enlace>
-      <div className="min-h-0 flex-1 overflow-y-auto pt-1 pb-6 [scrollbar-width:thin]">
+      <div ref={lista} className="min-h-0 flex-1 scroll-py-4 overflow-y-auto pt-1 pb-6 [scrollbar-width:thin]">
         <Navegacion />
       </div>
       <Progreso />
@@ -277,29 +285,7 @@ function Quien() {
           </DropdownMenu.Content>
         </DropdownMenu.Portal>
       </DropdownMenu.Root>
-      <Hoja
-        abierta={reiniciar}
-        onCerrar={() => setReiniciar(false)}
-        titulo="¿Empezar la demo de nuevo?"
-        pie={
-          <>
-            <Boton onClick={() => setReiniciar(false)}>Seguir como está</Boton>
-            <Boton
-              tono="peligro"
-              onClick={() => {
-                tienda.reiniciar();
-                setReiniciar(false);
-                ir("/");
-                toast("La demo arrancó de nuevo", { description: "Los datos vuelven a ser los de esta mañana." });
-              }}
-            >
-              Empezar de nuevo
-            </Boton>
-          </>
-        }
-      >
-        <p className="text-[15px] leading-relaxed">Se borra lo que cargaste en este navegador y vuelven los datos inventados, con fecha de hoy. A las demás personas que estén probando no les cambia nada.</p>
-      </Hoja>
+      <Reiniciar abierta={reiniciar} onCerrar={() => setReiniciar(false)} />
     </>
   );
 }

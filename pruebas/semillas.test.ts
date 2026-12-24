@@ -53,6 +53,7 @@ describe.each(DIAS)("la demo abierta el %s", (hoy) => {
       const { total, diferencia } = q.equacion(b, sumarMeses(mes(hoy), m));
       expect(diferencia).toBe(0);
       expect(total.inicial + total.compras - total.consumos + total.ajustes).toBe(total.final);
+      expect(q.consumoDelMes(b, sumarMeses(mes(hoy), m)).reduce((s, x) => s + x.importe, 0)).toBe(total.consumos);
     }
     expect(b.cierres.todas().map((c) => c.id)).toEqual([sumarMeses(mes(hoy), -2)]);
   });

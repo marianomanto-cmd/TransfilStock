@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { Base } from "@/lib/motor";
-import { equacion, historial, costoOc } from "@/lib/motor/consultas";
+import { comprasDetras, costoOc, equacion, historial } from "@/lib/motor/consultas";
 import { efecto } from "@/lib/motor/operaciones/compras";
 import { articulo, baseDePrueba, hacer, pesos } from "./base";
 
@@ -240,5 +240,24 @@ describe("casos que no salen derecho", () => {
     expect(enero.diferencia).toBe(0);
     expect(enero.total).toMatchObject({ inicial: antes.total.final, compras: pesos(3_000), consumos: pesos(1_200), ajustes: 0, final: pesos(41_400) });
     expect(() => hacer(b, "panol", "entregar", { destino: oc, personaId: "taller", renglones: [{ articuloId: id, cantidad: 1 }] }, "2026-12-30T09:00")).toThrow(/está cerrado/);
+  });
+});
+
+describe("de dónde sale el costo de una entrega", () => {
+  test("muestra las compras que formaban el stock ese día, y no las que vinieron después", () => {
+    const { b, id, notaId } = ejemplo();
+    remito(b, id, notaId);
+    entregar(b, id, 120);
+    // Otra compra, posterior a la entrega: no la formó.
+    hacer(b, "panol", "recibir", {
+      proveedorId: "P2", tipo: "factura", documento: "A 0001-00000077", fechaDocumento: "2026-12-14",
+      renglones: [{ texto: "ALLEN M6X40", articuloId: id, segunPapel: 50, cantidad: 50, precio: pesos(300) }],
+    }, "2026-12-14T10:00");
+    const entrega = historial(b, id).find((x) => x.m.tipo === "entrega")!.m;
+    const compras = comprasDetras(b, entrega);
+    expect(compras.map((c) => [c.cantidad, c.precio, c.provisorio])).toEqual([
+      [200, pesos(230), true],
+      [100, pesos(200), false],
+    ]);
   });
 });

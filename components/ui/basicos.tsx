@@ -120,7 +120,7 @@ export function Dato({ nombre, children, className }: { nombre: string; children
 }
 
 /** Vistas de una misma pantalla. Viven en la dirección, así se pueden compartir. */
-export function Pestanas({ opciones, actual, campo = "ver" }: { opciones: { id: string; nombre: string; cuantos?: number }[]; actual: string; campo?: string }) {
+export function Pestanas({ opciones, actual, campo = "ver", defecto = opciones[0]?.id }: { opciones: { id: string; nombre: string; cuantos?: number }[]; actual: string; campo?: string; /** la que se abre sin decir nada en la dirección */ defecto?: string }) {
   const barra = useRef<HTMLElement>(null);
   // En el celular la elegida puede haber quedado fuera de la vista.
   useEffect(() => {
@@ -129,11 +129,11 @@ export function Pestanas({ opciones, actual, campo = "ver" }: { opciones: { id: 
   }, [actual]);
   return (
     <nav ref={barra} className="relative -mx-4 mb-4 flex gap-1 overflow-x-auto px-4 [scrollbar-width:none] md:mx-0 md:px-0">
-      {opciones.map((o, i) => (
+      {opciones.map((o) => (
         <Enlace
           key={o.id}
           reemplazar
-          href={conConsulta({ [campo]: i ? o.id : undefined })}
+          href={conConsulta({ [campo]: o.id === defecto ? undefined : o.id })}
           aria-current={o.id === actual ? "page" : undefined}
           className={cn(
             "inline-flex h-10 shrink-0 items-center gap-2 rounded-lg px-3.5 text-[15px] font-medium transition-colors",

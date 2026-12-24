@@ -163,7 +163,7 @@ const POR_ROL: Record<Rol, (b: Base, hoy: string, yo: Persona) => Pendiente[]> =
     if (sf.length) r.push({ id: "sinfactura", icono: "factura", titulo: plural(sf.length, "remito espera la factura", "remitos esperan la factura"), detalle: "Su valor es provisorio hasta que llegue", accion: "Ver", ruta: "/recepciones?ver=sin-factura" });
     r.push(...solicitudes(b, "Administración"));
     for (const x of b.ingresosChapa.todas().filter((x) => !x.factura))
-      r.push({ id: x.id, icono: "factura", titulo: `Chapa sin factura: remito ${x.remito}`, detalle: `${plural(x.cantidad, "plancha", "planchas")} de ${x.material}, ${cantidad(x.kilos, "kg")}`, accion: "Cruzar", ruta: "/chapa" });
+      r.push({ id: x.id, icono: "factura", titulo: `Chapa sin factura: remito ${x.remito}`, detalle: `${plural(x.cantidad, "plancha", "planchas")} de ${x.material}, ${cantidad(x.kilos, "kg")}`, accion: "Cruzar", ruta: "/chapa?ver=ingresos" });
     return r;
   },
   direccion(b, hoy) {

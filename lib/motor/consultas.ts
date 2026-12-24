@@ -373,6 +373,41 @@ export function contraLista(b: Base, ocId: string): ContraLista[] {
   });
 }
 
+export interface Compra {
+  id: string;
+  fecha: string;
+  cantidad: number;
+  precio: number;
+  detalle: string;
+  ruta?: string;
+  provisorio: boolean;
+}
+/** De qué compras sale el costo de una entrega: las que formaban lo que había ese día. */
+export function comprasDetras(b: Base, m: Movimiento): Compra[] {
+  const entradas = b.movimientos
+    .por("articuloId", m.articuloId)
+    .filter((x) => x.cantidad > 0 && !anulado(x) && x.orden < m.orden && (x.tipo === "inicial" || x.tipo === "ingreso" || x.tipo === "armado_entra") && (!m.serieId || x.serieId === m.serieId))
+    .sort((x, y) => y.orden - x.orden);
+  let falta = m.serieId ? 1 : r3(suma(b.movimientos.por("articuloId", m.articuloId), (x) => (x.orden < m.orden && x.tipo !== "traslado" ? x.cantidad : 0)));
+  const r: Compra[] = [];
+  for (const x of entradas) {
+    if (falta <= 0 && r.length) break;
+    falta = r3(falta - x.cantidad);
+    const cruces = x.renglonId ? b.cruces.por("renglonRecepcionId", x.renglonId).filter((c) => !c.anulado) : [];
+    const factura = cruces.length ? b.facturas.de(b.renglonesFactura.de(cruces[0].renglonFacturaId).facturaId) : undefined;
+    r.push({
+      id: x.id,
+      fecha: x.fecha,
+      cantidad: x.cantidad,
+      precio: x.valor / x.cantidad,
+      detalle: factura ? `Factura ${factura.numero}` : respaldo(b, x) || NOMBRE_TIPO[x.tipo],
+      ruta: factura ? `/cruce/${factura.id}` : rutaRespaldo(b, x),
+      provisorio: x.provisorio,
+    });
+  }
+  return r;
+}
+
 /** Las unidades con número de serie que quedaron puestas en una OC. */
 export const seriesDeOc = (b: Base, ocId: string) =>
   b.series.todas().filter((s) => s.estado === "entregada" && s.destino?.tipo === "oc" && s.destino.id === ocId);
@@ -536,6 +571,31 @@ export function equacion(b: Base, mes: string) {
   for (const a of libro) porArticulo.set(a.articuloId, (porArticulo.get(a.articuloId) ?? 0) + a.importe);
   const diferencia = suma(b.articulos.todas(), (a) => Math.abs(a.valor - (porArticulo.get(a.id) ?? 0)));
   return { rubros, total, diferencia };
+}
+
+export interface ConsumoDelMes {
+  id: string;
+  nombre: string;
+  /** solo si fue a una OC */
+  ocId?: string;
+  importe: number;
+}
+/** A dónde fue el consumo de un mes. Suma lo mismo que los consumos de la cuenta. */
+export function consumoDelMes(b: Base, mes: string): ConsumoDelMes[] {
+  const r = new Map<string, ConsumoDelMes>();
+  const sumar = (m: Movimiento, fecha: string, importe: number) => {
+    const x = m.anulaA ? b.movimientos.de(m.anulaA) : m;
+    if (mesDe(fecha) !== mes || !importe || CLASE[x.tipo] !== "consumos") return;
+    // Lo que se lleva una persona es gasto de su sector.
+    const d = x.destino?.tipo === "persona" ? { tipo: "sector" as const, id: b.personas.de(x.destino.id).sector } : x.destino;
+    const id = d ? `${d.tipo}.${d.id}` : "";
+    const l = r.get(id) ?? { id, nombre: d ? nombreDestino(b, { tipo: d.tipo, id: d.id }) : "Sin destino", ocId: d?.tipo === "oc" ? d.id : undefined, importe: 0 };
+    l.importe -= importe;
+    r.set(id, l);
+  };
+  for (const m of b.movimientos.todas()) sumar(m, m.fecha, m.valorInicial);
+  for (const a of b.ajustes.todas()) sumar(b.movimientos.de(a.movimientoId), a.fecha, a.importe);
+  return [...r.values()].filter((x) => x.importe).sort((x, y) => y.importe - x.importe);
 }
 
 export function valorPorRubro(b: Base, hoy: string) {

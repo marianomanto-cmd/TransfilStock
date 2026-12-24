@@ -17,6 +17,8 @@ export interface Columna<F> {
   planilla?: (f: F) => Valor;
   /** no se muestra: solo sale en la planilla */
   soloPlanilla?: boolean;
+  /** solo en la tarjeta del celular */
+  soloMovil?: boolean;
   numero?: boolean;
   className?: string;
   /** en el celular cada fila es una tarjeta: dónde va este dato */
@@ -30,7 +32,8 @@ const TANDA = 60;
 export function Tabla<F extends object>({ filas, columnas: todas, clave, ruta, orden: inicial, planilla, vacio, pie, className }: { filas: F[]; columnas: Columna<F>[]; clave: (f: F) => string; ruta?: (f: F) => string | undefined; /** columna y sentido con que arranca */ orden?: [titulo: string, sentido: 1 | -1]; /** nombre del archivo para bajar */ planilla?: string; vacio?: ReactNode; pie?: ReactNode; className?: string }) {
   const [orden, setOrden] = useState(inicial);
   const [hasta, setHasta] = useState(TANDA);
-  const columnas = todas.filter((c) => !c.soloPlanilla);
+  const columnas = todas.filter((c) => !c.soloPlanilla && !c.soloMovil);
+  const enTarjeta = todas.filter((c) => !c.soloPlanilla);
   const por = orden && columnas.find((c) => c.titulo === orden[0]);
   const ordenadas = por?.valor ? [...filas].sort((x, y) => comparar(por.valor!(x), por.valor!(y)) * orden![1]) : filas;
   const visibles = ordenadas.slice(0, hasta);
@@ -39,7 +42,7 @@ export function Tabla<F extends object>({ filas, columnas: todas, clave, ruta, o
     const r = ruta?.(f);
     if (r && !(e.target as Element).closest("a,button,input,label,select") && !getSelection()?.toString()) ir(r);
   };
-  const en = (d: Columna<F>["movil"]) => columnas.filter((c) => (c.movil ?? "dato") === d);
+  const en = (d: Columna<F>["movil"]) => enTarjeta.filter((c) => (c.movil ?? "dato") === d);
   return (
     <div className={className}>
       <div className="hidden overflow-x-auto md:block">
@@ -114,7 +117,7 @@ export function Tabla<F extends object>({ filas, columnas: todas, clave, ruta, o
             )}
           </p>
           {planilla && (
-            <Boton tam="sm" tono="suave" Icono={Download} onClick={() => { const cs = todas.filter((c) => c.planilla || c.valor); bajarPlanilla(planilla, cs.map((c) => c.titulo), ordenadas.map((f) => cs.map((c) => (c.planilla ?? c.valor)!(f)))); }}>
+            <Boton tam="sm" tono="suave" Icono={Download} onClick={() => { const cs = todas.filter((c) => !c.soloMovil && (c.planilla || c.valor)); bajarPlanilla(planilla, cs.map((c) => c.titulo), ordenadas.map((f) => cs.map((c) => (c.planilla ?? c.valor)!(f)))); }}>
               Bajar planilla
             </Boton>
           )}
