@@ -3,7 +3,7 @@ import { type Base, catalogoDe, r3 } from "./base";
 import { leer as leerCodigo } from "./leer";
 import { CATALOGO, armar, plano } from "@/lib/catalogo";
 import { diasEntre, mes as mesDe, sumarMeses } from "@/lib/fechas";
-import type { Ajuste, Articulo, Destino, Movimiento, NotaPedido, Oc, Recepcion, TipoMovimiento, Vale } from "./tipos";
+import type { Ajuste, Articulo, Destino, Movimiento, NotaPedido, Oc, Recepcion, RenglonNota, TipoMovimiento, Vale } from "./tipos";
 
 export const anulado = (m: Movimiento) => !!(m.anuladoPor || m.anulaA);
 const suma = <F>(filas: F[], de: (f: F) => number) => filas.reduce((s, f) => s + de(f), 0);
@@ -36,7 +36,9 @@ export function nombreUbicacion(b: Base, id: string) {
   const u = b.ubicaciones.get(id);
   if (!u) return id;
   if (u.tipo === "cajon") return `Estantería ${u.estante}, columna ${u.columna}, cajón ${u.nivel}`;
-  return `${u.tipo === "rack" ? "Rack" : u.tipo === "jaula" ? "Jaula" : u.tipo === "piso" ? "Piso" : "Estantería"} ${u.estante}, lugar ${u.columna}`;
+  if (u.tipo === "rack") return `Rack ${u.estante}, columna ${u.columna}, nivel ${u.nivel}`;
+  if (u.tipo === "estante") return `Estantería ${u.estante}, módulo ${u.columna}, estante ${u.nivel}`;
+  return `${u.tipo === "jaula" ? "Jaula" : "Piso"} ${u.estante}, lugar ${u.nivel}`;
 }
 
 /** Qué papel o destino respalda un movimiento. */
@@ -61,9 +63,11 @@ export const reservado = (b: Base, id: string, sinOc?: string) =>
   r3(suma(b.reservas.por("articuloId", id), (r) => (r.estado === "activa" && r.ocId !== sinOc ? r.cantidad - r.entregada : 0)));
 export const prestado = (b: Base, id: string) => suma(b.prestamos.por("articuloId", id), (p) => (p.devuelto ? 0 : p.cantidad));
 export const disponible = (b: Base, a: Articulo) => r3(a.existencia - reservado(b, a.id) - prestado(b, a.id));
+/** Lo que se pidió y todavía se espera. */
+export const faltaLlegar = (r: RenglonNota) => Math.max(0, r3(r.cantidad - r.recibida - (r.cancelada ?? 0)));
 const ABIERTAS: NotaPedido["estado"][] = ["aprobada", "enviada", "recibida en parte"];
 export const enCamino = (b: Base, id: string) =>
-  r3(suma(b.renglonesNota.por("articuloId", id), (r) => (ABIERTAS.includes(b.notas.de(r.notaId).estado) ? Math.max(0, r.cantidad - r.recibida) : 0)));
+  r3(suma(b.renglonesNota.por("articuloId", id), (r) => (ABIERTAS.includes(b.notas.de(r.notaId).estado) ? faltaLlegar(r) : 0)));
 export const valeVivo = (v: Vale) => v.estado !== "entregado" && v.estado !== "anulado";
 export const enVales = (b: Base, id: string) =>
   r3(suma(b.renglonesVale.por("articuloId", id), (r) => (valeVivo(b.vales.de(r.valeId)) ? Math.max(0, r.cantidad - r.entregada) : 0)));
@@ -160,11 +164,13 @@ const SINONIMOS: Record<string, string[]> = {
   fotocelula: ["fotoelectrico"],
   aerosol: ["aerosol"],
 };
-/** "Bulón Allen 6x40" → bulon, allen, 6, 40 */
+const FRACCIONES: Record<string, string> = { "¼": "1/4", "½": "1/2", "¾": "3/4", "⅓": "1/3", "⅛": "1/8", "⅜": "3/8", "⅝": "5/8" };
+/** "Bulón Allen 6x40" → bulon, allen, 6, 40. Una pulgada se puede escribir ¼" o 1/4. */
 const palabras = (t: string) =>
   plano(t)
-    .replace(/(\d)\s*[x×*]\s*(?=\d)/g, "$1 ")
-    .replace(/[^a-z0-9.,/"¼½¾⅜-]+/g, " ")
+    .replace(/[¼½¾⅓⅛⅜⅝]/g, (f) => ` ${FRACCIONES[f]} `)
+    .replace(/([\d/])\s*[x×*]\s*(?=\d)/g, "$1 ")
+    .replace(/[^a-z0-9.,/-]+/g, " ")
     .replace(/(\d),(\d)/g, "$1.$2")
     .split(/\s+/)
     .filter((p) => p && p !== "de" && p !== "para" && p !== "con" && p !== "mm");

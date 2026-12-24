@@ -2,7 +2,7 @@ import { ErrorDeStock, r3 } from "../base";
 import { type LineaDelMes, equacion } from "../consultas";
 import { dia, mes as mesDe, nombreMes, sumarMeses } from "@/lib/fechas";
 import { cantidad as cant } from "@/lib/formato";
-import type { Destino, Funcion, Nivel, RenglonLista, Rol, Vale } from "../tipos";
+import type { Articulo, Destino, Funcion, Nivel, RenglonLista, Rol, Vale } from "../tipos";
 import { operacion, positiva } from "./nucleo";
 
 /* ---------- vales del taller ---------- */
@@ -40,6 +40,7 @@ export const pedirVale = operacion(
     });
     for (const r of renglones) {
       const art = c.articulo(r.articuloId);
+      if (esHerramienta(art)) throw new ErrorDeStock(`${art.codigo} es una herramienta: se pide prestada en el pañol, no va en un vale.`);
       if (art.rubro === "epp" && destino.tipo !== "persona")
         throw new ErrorDeStock(`${art.descripcion} se entrega a una persona. Pedilo en un vale aparte, a nombre de quien lo va a usar.`);
       b.renglonesVale.agregar({ id: c.id("RV"), valeId: id, articuloId: art.id, cantidad: positiva(r.cantidad, art.codigo), entregada: 0 });
@@ -111,11 +112,14 @@ export const liberarReserva = operacion((c, a: { reservaId: string }) => {
 export const prestadas = (c: { b: import("../base").Base }, articuloId: string) =>
   c.b.prestamos.por("articuloId", articuloId).reduce((s, p) => s + (p.devuelto ? 0 : p.cantidad), 0);
 
-export const prestar = operacion((c, a: { articuloId: string; personaId: string; cantidad: number; vence: string; comentario?: string }) => {
+/** Lo que se presta y vuelve: las herramientas, lleven o no número de serie. */
+export const esHerramienta = (a: Pick<Articulo, "control" | "rubro">) => a.control === "p" || a.rubro === "herr";
+
+export const prestar = operacion((c, a: { articuloId: string; personaId: string; cantidad: number; vence: string; serieId?: string; comentario?: string }) => {
   c.exigir("entregas", "O");
   const { b } = c;
   const art = c.articulo(a.articuloId);
-  if (art.control !== "p") throw new ErrorDeStock(`${art.codigo} no es una herramienta: se entrega y no vuelve.`, { texto: "Entregarlo", ruta: `/entregar?articulo=${art.id}` });
+  if (!esHerramienta(art)) throw new ErrorDeStock(`${art.codigo} no es una herramienta: se entrega y no vuelve.`, { texto: "Entregarlo", ruta: `/entregar?articulo=${art.id}` });
   if (!b.personas.get(a.personaId)) throw new ErrorDeStock("Falta decir a quién se le presta.");
   const cantidad = positiva(a.cantidad, art.codigo);
   const libres = r3(art.existencia - prestadas(c, art.id));
@@ -123,8 +127,13 @@ export const prestar = operacion((c, a: { articuloId: string; personaId: string;
     const quien = b.prestamos.por("articuloId", art.id).filter((p) => !p.devuelto).map((p) => b.personas.de(p.personaId).nombre);
     throw new ErrorDeStock(libres > 0 ? `Quedan ${cant(libres, art.unidad)} de ${art.codigo} en el pañol.` : `No queda ninguna en el pañol. La tiene ${quien.join(" y ")}.`);
   }
+  if (art.control === "s") {
+    const serie = b.series.get(a.serieId);
+    if (cantidad !== 1 || serie?.articuloId !== art.id || serie.estado !== "stock") throw new ErrorDeStock(`Elegí qué unidad de ${art.codigo} se presta.`);
+    if (b.prestamos.por("articuloId", art.id).some((p) => !p.devuelto && p.serieId === serie.id)) throw new ErrorDeStock(`La unidad ${serie.numero} ya está prestada.`);
+  }
   if (dia(a.vence) < dia(c.fecha)) throw new ErrorDeStock("La fecha de devolución ya pasó.");
-  const p = b.prestamos.agregar({ id: c.id("PR"), articuloId: art.id, personaId: a.personaId, cantidad, fecha: c.fecha, vence: a.vence, comentario: a.comentario?.trim() || undefined });
+  const p = b.prestamos.agregar({ id: c.id("PR"), articuloId: art.id, serieId: a.serieId, personaId: a.personaId, cantidad, fecha: c.fecha, vence: a.vence, comentario: a.comentario?.trim() || undefined });
   return { prestamoId: p.id };
 });
 

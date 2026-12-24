@@ -344,6 +344,8 @@ export interface RenglonNota {
   cantidad: number;
   precio: number;
   recibida: number;
+  /** lo que el proveedor ya no va a mandar */
+  cancelada?: number;
 }
 
 export interface Reclamo {

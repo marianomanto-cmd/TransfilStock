@@ -3,7 +3,8 @@ import { diaCorto } from "@/lib/fechas";
 import { cantidad as cant, precio as enPesos } from "@/lib/formato";
 import type { Destino, NotaPedido, RenglonFactura, RenglonRecepcion, Tratamiento } from "../tipos";
 import { type Contexto, operacion, positiva } from "./nucleo";
-import { actualizarRecepcion, reclamar, recordarNombre } from "./panol";
+import { faltaLlegar } from "../consultas";
+import { actualizarNota, actualizarRecepcion, reclamar, recordarNombre } from "./panol";
 
 /* ---------- cruce de los tres comprobantes ---------- */
 
@@ -239,6 +240,17 @@ export const resolverReclamo = operacion(
     if (a.resultado === "nota de crédito") {
       if (!a.numero?.trim()) throw new ErrorDeStock("Falta el número de la nota de crédito.");
       respuesta = `Nota de crédito ${a.numero.trim()}`;
+      // Lo que se acredita ya no se espera: sale de lo que está en camino.
+      if (re.tipo === "faltante" && rf) {
+        const rn = b.cruces
+          .por("renglonFacturaId", rf.id)
+          .map((x) => b.renglonesNota.get(b.renglonesRecepcion.de(x.renglonRecepcionId).renglonNotaId))
+          .find((x) => x && faltaLlegar(x) > 0);
+        if (rn) {
+          b.renglonesNota.cambiar(rn.id, { cancelada: r3((rn.cancelada ?? 0) + Math.min(re.cantidad, faltaLlegar(rn))) });
+          actualizarNota(c, rn.notaId);
+        }
+      }
     } else if (a.resultado === "lo mandan") {
       if (re.tipo !== "faltante" || !rf) throw new ErrorDeStock("Eso va solo para lo que faltó en una entrega.");
       b.renglonesFactura.cambiar(rf.id, { reclamada: r3(rf.reclamada - re.cantidad), estado: "sin recibir" });
@@ -321,6 +333,17 @@ export const avanzarNota = operacion((c, a: { notaId: string; a: NotaPedido["est
   }
   b.notas.cambiar(n.id, { estado: a.a, ...(a.a === "aprobada" ? { aprobadaPor: c.usuario.id } : null) });
   return { notaId: n.id, numero: n.numero, estado: a.a };
+});
+
+/** Lo que falta no va a llegar: la nota se da por terminada y deja de contar como material en camino. */
+export const cerrarNota = operacion((c, a: { notaId: string }) => {
+  c.exigir("notas", "O");
+  const { b } = c;
+  const n = b.notas.de(a.notaId);
+  if (n.estado !== "recibida en parte") throw new ErrorDeStock(`La N.P. ${n.numero} está ${n.estado}: no hay un resto para cerrar.`);
+  for (const r of b.renglonesNota.por("notaId", n.id)) if (faltaLlegar(r)) b.renglonesNota.cambiar(r.id, { cancelada: r3((r.cancelada ?? 0) + faltaLlegar(r)) });
+  actualizarNota(c, n.id);
+  return { notaId: n.id };
 });
 
 export const editarNota = operacion((c, a: { notaId: string; renglones: { id: string; cantidad: number; precio: number }[] }) => {

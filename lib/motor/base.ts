@@ -155,6 +155,11 @@ export class Base {
     }
     return this.contadores.cambiar(serie, { valor: c.valor + 1 }).valor;
   }
+  /** Hace que el próximo número de una serie sea este. */
+  numerar(serie: string, proximo: number) {
+    if (this.contadores.get(serie)) this.contadores.cambiar(serie, { valor: proximo - 1 });
+    else this.contadores.agregar({ id: serie, valor: proximo - 1 });
+  }
   ultimo(serie: string): number {
     return this.contadores.get(serie)?.valor ?? 0;
   }

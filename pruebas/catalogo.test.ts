@@ -109,7 +109,7 @@ describe("buscador", () => {
   test("encuentra como se habla en el taller", () => {
     for (const q of ["allen 6x40", "bulon allen 6 x 40", "M6x40", "toac-m06-040", "tornillo allen m6 40"]) expect(primero(q), q).toBe(allen);
     for (const q of ["ruleman 6205", "6205", "rod 6205"]) expect(primero(q), q).toBe(ruleman);
-    expect(primero('codo 1/4')).toBeUndefined();
+    for (const q of ["codo 1/4", 'racor codo 1/4"', "codo ¼"]) expect(primero(q), q).toBe(codo);
     expect(primero("racor codo 6")).toBe(codo);
     expect(primero("zapatilla")).toBeUndefined();
   });

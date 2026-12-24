@@ -42,6 +42,8 @@ export interface Tramo {
   hb?: 1;
   /** texto que antecede al valor en la descripción */
   a?: string;
+  /** se nombra solo, sin la familia adelante */
+  so?: 1;
 }
 
 export interface Familia {
@@ -107,6 +109,25 @@ const limpio = (t: string) =>
     .replace(/-+/g, "-")
     .replace(/^-|-$/g, "");
 
+const PALABRAS: Record<string, string> = {
+  COMB: "combinada",
+  ELEC: "eléctrico",
+  EXT: "exterior",
+  LAT: "lateral",
+  MAZ: "maza",
+  STD: "estándar",
+  TORQUIMETRO: "torquímetro",
+};
+const MEDIDAS: Record<string, string> = { ML: "ml", L: "l", K: "kg", KG: "kg", NM: "Nm", LPM: "l/min" };
+/** Un dato libre, dicho como se lee: LLAVE-COMB es llave combinada, 400ML es 400 ml. Las referencias quedan como están. */
+function legible(t: string) {
+  const m = /^0*(\d+)(ML|KG|K|L|NM|LPM)$/.exec(t);
+  if (m) return `${m[1]} ${MEDIDAS[m[2]]}`;
+  const palabras = t.split("-");
+  if (!palabras.some((p) => /^[A-Z]{4,}$/.test(p)) || palabras.some((p) => /\d/.test(p) && /[A-Z]/.test(p))) return PALABRAS[t] ?? t;
+  return palabras.map((p) => PALABRAS[p] ?? (p.length > 3 ? p.toLowerCase() : p)).join(" ");
+}
+
 export function armar(f: Familia, valores: Valor[] = valoresIniciales(f)): Armado {
   let adelante = "";
   let descripcion = f.n;
@@ -139,10 +160,10 @@ export function armar(f: Familia, valores: Valor[] = valoresIniciales(f)): Armad
       if (!elegida) falta ??= s.l;
       const o = elegida ?? lista[0];
       c = o[0];
-      d = s.mu && !c ? "" : (s.a ?? "") + o[1];
+      d = s.mu && !c ? "" : (s.a ?? "") + (o[0] === o[1] ? legible(o[1]) : o[1]);
     } else if (s.t) {
       c = limpio(String(v));
-      d = (s.a ?? "") + String(v).trim();
+      d = (s.a ?? "") + legible(c || String(v).trim());
       if (!c) falta ??= s.l;
     } else {
       const n = typeof v === "number" ? v : parseFloat(v.replace(",", "."));
@@ -162,7 +183,7 @@ export function armar(f: Familia, valores: Valor[] = valoresIniciales(f)): Armad
         } else if (s.u) d += ` ${s.u}`;
         if (n === 1)
           d = d
-            .replace(/(polo|agujero|diente|filo|salida)s$/, "$1")
+            .replace(/(polo|agujero|diente|filo|salida|micra)s$/, "$1")
             .replace(/(conductor|canal)es$/, "$1");
       }
     }
@@ -171,6 +192,10 @@ export function armar(f: Familia, valores: Valor[] = valoresIniciales(f)): Armad
       tramos.push({ texto: c, dato: s.l, valor: d || opciones(s)[0]?.[1] || c });
     }
     if (!d) return;
+    if (s.so) {
+      descripcion = d[0].toUpperCase() + d.slice(1);
+      return;
+    }
     if (s.j && previo) {
       if (s.j === " × ") descripcion = descripcion.replace(/ mm$/, "");
       descripcion += s.j + d;

@@ -1,9 +1,11 @@
 import { ErrorDeStock, r3 } from "../base";
 import { plano } from "@/lib/catalogo";
-import { diaCorto, mismoDia } from "@/lib/fechas";
+import { dia, diaCorto, mismoDia } from "@/lib/fechas";
 import { cantidad as cant } from "@/lib/formato";
-import type { Articulo, Destino, Factura, Movimiento, TipoDocumento, TipoMovimiento, Vale } from "../tipos";
+import type { Articulo, Destino, Factura, Lote, Movimiento, TipoDocumento, TipoMovimiento, Vale } from "../tipos";
 import { actualizarFactura, cruzarPendientes, cruzarRenglon } from "./compras";
+import { faltaLlegar } from "../consultas";
+import { esHerramienta } from "./gestion";
 import { type Contexto, mismoDestino, operacion, positiva } from "./nucleo";
 
 /* ---------- inventario del primer día ---------- */
@@ -298,7 +300,7 @@ export function actualizarNota(c: Contexto, notaId: string) {
   const n = c.b.notas.de(notaId);
   if (n.estado !== "enviada" && n.estado !== "recibida en parte" && n.estado !== "recibida") return;
   const rs = c.b.renglonesNota.por("notaId", notaId);
-  const estado = rs.every((r) => r.recibida >= r.cantidad)
+  const estado = rs.every((r) => !faltaLlegar(r))
     ? "recibida"
     : rs.some((r) => r.recibida > 0)
       ? "recibida en parte"
@@ -355,13 +357,15 @@ function sacar(
       return m;
     });
   }
-  // De qué lote sale: el que vence primero.
+  // De qué lote sale: el que vence primero. Uno ya vencido, solo si no hay otro o si se lo elige.
+  const hoy = dia(c.fecha);
+  const vencido = (l: Lote) => Number(l.vence < hoy);
   const lotes =
     art.control === "l"
       ? b.lotes
           .por("articuloId", art.id)
           .filter((l) => l.saldo > 0 && (!r.loteId || l.id === r.loteId))
-          .sort((x, y) => x.vence.localeCompare(y.vence))
+          .sort((x, y) => vencido(x) - vencido(y) || x.vence.localeCompare(y.vence))
           .map((l) => ({ id: l.id, saldo: l.saldo }))
       : null;
   // De qué lugar sale: el elegido, después el habitual y al final el que tenga.
@@ -414,7 +418,7 @@ export const entregar = operacion((c, a: ArgsEntregar) => {
   const enRojo: { articuloId: string; saldo: number }[] = [];
   for (const r of renglones) {
     const art = c.articulo(r.articuloId);
-    if (art.control === "p")
+    if (esHerramienta(art))
       throw new ErrorDeStock(`${art.codigo} es una herramienta: no se entrega, se presta y vuelve.`, { texto: "Prestarla", ruta: `/prestamos?articulo=${art.id}` });
     if (art.rubro === "epp" && destino.tipo !== "persona")
       throw new ErrorDeStock(`${art.descripcion} se entrega a una persona, para que quede la constancia. Cambiá el destino.`);
@@ -655,19 +659,22 @@ function repartirEnLotes(c: Contexto, art: Articulo, dif: number, base: Omit<Par
 /* ---------- bajas ---------- */
 
 export const pedirBaja = operacion(
-  (c, a: { articuloId: string; cantidad: number; ubicacionId?: string; serieId?: string; motivo: string; detalle: string; conFoto: boolean }) => {
+  (c, a: { articuloId: string; cantidad: number; ubicacionId?: string; serieId?: string; loteId?: string; motivo: string; detalle: string; conFoto: boolean }) => {
     c.exigir("conteos", "O");
     const art = c.articulo(a.articuloId);
     if (!a.motivo) throw new ErrorDeStock("Falta el motivo de la baja.");
     const cantidad = positiva(a.cantidad, art.codigo);
     if (cantidad > art.existencia) throw new ErrorDeStock(`De ${art.codigo} hay ${cant(art.existencia, art.unidad)}: no se puede dar de baja más que eso.`);
     if (art.control === "s" && (!a.serieId || c.b.series.get(a.serieId)?.estado !== "stock")) throw new ErrorDeStock(`Elegí qué unidad de ${art.codigo} se da de baja.`);
+    const delLote = c.b.lotes.get(a.loteId);
+    if (delLote && cantidad > delLote.saldo) throw new ErrorDeStock(`Del lote ${delLote.numero} quedan ${cant(delLote.saldo, art.unidad)}.`);
     const numero = String(c.b.siguiente("baja", 18));
     c.b.bajas.agregar({
       id: `BA${numero}`,
       numero,
       articuloId: art.id,
       serieId: a.serieId,
+      loteId: a.loteId,
       ubicacionId: a.ubicacionId ?? art.ubicacionId,
       cantidad,
       motivo: a.motivo,
@@ -691,7 +698,7 @@ export const resolverBaja = operacion((c, a: { bajaId: string; aprobar: boolean 
     sacar(
       c,
       art,
-      { cantidad: x.cantidad, ubicacionId: x.ubicacionId, series: x.serieId ? [x.serieId] : undefined },
+      { cantidad: x.cantidad, ubicacionId: x.ubicacionId, loteId: x.loteId, series: x.serieId ? [x.serieId] : undefined },
       { tipo: "baja", bajaId: x.id, detalle: x.motivo },
     );
   }

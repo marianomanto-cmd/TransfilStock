@@ -27,6 +27,7 @@ export const OPERACIONES = {
   crearNota: compras.crearNota,
   editarNota: compras.editarNota,
   avanzarNota: compras.avanzarNota,
+  cerrarNota: compras.cerrarNota,
   cruzarChapa: compras.cruzarChapa,
   crearArticulo: articulos.crearArticulo,
   solicitar: articulos.solicitar,
