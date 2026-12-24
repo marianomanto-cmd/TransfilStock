@@ -356,7 +356,7 @@ function Revisar({ papel, cabeza, setCabeza, lineas, setLineas, onVolver, onList
           >
             <ul className="divide-y divide-linea">
               {lineas.map((l) => (
-                <RenglonRecibido key={l.clave} linea={l} deNota={cabeza.notaId ? b.renglonesNota.por("notaId", cabeza.notaId).find((r) => r.articuloId === l.articuloId) : undefined} onCambio={(n) => setLineas(lineas.map((x) => (x.clave === l.clave ? n : x)))} />
+                <RenglonRecibido key={l.clave} linea={l} proveedorId={cabeza.proveedorId} deNota={cabeza.notaId ? b.renglonesNota.por("notaId", cabeza.notaId).find((r) => r.articuloId === l.articuloId) : undefined} onCambio={(n) => setLineas(lineas.map((x) => (x.clave === l.clave ? n : x)))} />
               ))}
             </ul>
             <div className="border-t border-linea px-4 py-4 md:px-5">

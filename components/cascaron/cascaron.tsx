@@ -50,7 +50,7 @@ export function Cascaron({ children }: { children: ReactNode }) {
       <div className="flex min-w-0 flex-1 flex-col">
         <Barra onBuscar={() => setBuscando(true)} />
         <SinSenal />
-        <main id="contenido" className="mx-auto w-full max-w-[1180px] flex-1 px-4 pt-5 pb-28 md:px-8 md:pt-8 md:pb-16">
+        <main id="contenido" className="mx-auto w-full max-w-[1180px] flex-1 px-4 pt-5 pb-28 md:px-8 md:pt-8 md:pb-16 print:max-w-none print:p-0">
           {children}
         </main>
       </div>

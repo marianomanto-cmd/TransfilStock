@@ -1,17 +1,16 @@
 import { ArrowRightLeft, Check, CircleHelp, Search, Sparkles } from "lucide-react";
 import { useState } from "react";
-import { Aviso, Codigo, Estado } from "@/components/ui/basicos";
+import { Codigo, Estado } from "@/components/ui/basicos";
 import { Boton } from "@/components/ui/boton";
-import { Campo, Casilla, Entrada, Opciones, Paso, Selector } from "@/components/ui/campos";
-import { UNIDADES } from "@/lib/catalogo";
-import { useHacer } from "@/lib/estado/hacer";
+import { Campo, Casilla, Entrada, Paso } from "@/components/ui/campos";
 import { useStock } from "@/lib/estado/tienda";
 import { cn } from "@/lib/estilo";
 import { cantidad as cant, plural } from "@/lib/formato";
-import { elDestino, lugaresLibres, valeVivo } from "@/lib/motor/consultas";
+import { elDestino, valeVivo } from "@/lib/motor/consultas";
 import type { Articulo, RenglonNota } from "@/lib/motor/tipos";
 import { Ficha } from "./articulo";
-import { BuscarArticulo, ElegirLugar, muestraDe } from "./elegir";
+import { BuscarArticulo, muestraDe } from "./elegir";
+import { HojaNuevo } from "./nuevo";
 
 export interface LineaRecibida {
   clave: string;
@@ -39,7 +38,7 @@ export function useEspera(a: Articulo | undefined) {
 }
 
 /** Un renglón del papel: qué es, cuánto llegó y lo que lo identifica. */
-export function RenglonRecibido({ linea, onCambio, deNota }: { linea: LineaRecibida; onCambio: (l: LineaRecibida) => void; deNota?: RenglonNota }) {
+export function RenglonRecibido({ linea, onCambio, deNota, proveedorId }: { linea: LineaRecibida; onCambio: (l: LineaRecibida) => void; deNota?: RenglonNota; proveedorId?: string }) {
   const { b } = useStock();
   const a = b.articulos.get(linea.articuloId);
   const espera = useEspera(a);
@@ -75,7 +74,7 @@ export function RenglonRecibido({ linea, onCambio, deNota }: { linea: LineaRecib
           </div>
         </div>
       ) : (
-        <Reconocer linea={linea} onElegir={elegir} onDejar={a ? () => setCambiando(false) : undefined} />
+        <Reconocer linea={linea} proveedorId={proveedorId} onElegir={elegir} onDejar={a ? () => setCambiando(false) : undefined} />
       )}
       {a && !cambiando && (
         <div className="mt-2 grid gap-3 md:pl-14">
@@ -123,19 +122,11 @@ export function RenglonRecibido({ linea, onCambio, deNota }: { linea: LineaRecib
   );
 }
 
-function Reconocer({ linea, onElegir, onDejar }: { linea: LineaRecibida; onElegir: (a: Pick<Articulo, "id" | "unidad">) => void; onDejar?: () => void }) {
+function Reconocer({ linea, proveedorId, onElegir, onDejar }: { linea: LineaRecibida; proveedorId?: string; onElegir: (a: Pick<Articulo, "id" | "unidad">) => void; onDejar?: () => void }) {
   const { b } = useStock();
-  const { hacer, fallo } = useHacer();
-  const [modo, setModo] = useState<"parecidos" | "buscar" | "nuevo">(linea.parecidos.length ? "parecidos" : "buscar");
-  const [detalle, setDetalle] = useState(linea.texto);
-  const [grupo, setGrupo] = useState<"D" | "I">("D");
-  const [unidad, setUnidad] = useState(linea.unidad);
-  const [lugar, setLugar] = useState(() => lugaresLibres(b)[0]?.id ?? "P-01-1");
+  const [modo, setModo] = useState<"parecidos" | "buscar">(linea.parecidos.length ? "parecidos" : "buscar");
+  const [creando, setCreando] = useState(false);
   const parecidos = linea.parecidos.flatMap((id) => b.articulos.get(id) ?? []);
-  const crear = () => {
-    const r = hacer("solicitar", { tipo: "sin clasificar", detalle, grupo, unidad, ubicacionId: lugar }, { bien: (x) => `Quedó como ${x.codigo}`, detalle: `${grupo === "D" ? "Ingeniería" : "Administración"} le pone el código definitivo. Ya se puede usar.` });
-    if (r?.articuloId) onElegir({ id: r.articuloId, unidad });
-  };
   return (
     <div className="grid gap-3 rounded-lg border border-naranja/50 bg-hoja p-3.5">
       <p className="flex items-start gap-2 text-[15px] font-medium">
@@ -154,41 +145,13 @@ function Reconocer({ linea, onElegir, onDejar }: { linea: LineaRecibida; onElegi
         </ul>
       )}
       {modo === "buscar" && <BuscarArticulo onElegir={(e) => onElegir(e.articulo)} muestras={parecidos.map(muestraDe)} />}
-      {modo === "nuevo" && (
-        <div className="grid gap-3">
-          <Campo nombre="Qué es" ayuda="Con las palabras de siempre. Después alguien le pone el código.">
-            {(id) => <Entrada id={id} value={detalle} onChange={(e) => setDetalle(e.target.value)} />}
-          </Campo>
-          <div className="flex flex-wrap gap-3">
-            <div>
-              <p className="mb-1.5 text-[15px] font-medium">Para qué se usa</p>
-              <Opciones nombre="Para qué se usa" valor={grupo} onCambio={setGrupo} opciones={[{ id: "D", nombre: "Va en la máquina" }, { id: "I", nombre: "Se gasta trabajando" }]} />
-            </div>
-            <Campo nombre="Se cuenta en" className="w-40">
-              {(id) => (
-                <Selector id={id} value={unidad} onChange={(e) => setUnidad(e.target.value)}>
-                  {Object.entries(UNIDADES).map(([k, v]) => (
-                    <option key={k} value={k}>
-                      {v[1]}
-                    </option>
-                  ))}
-                </Selector>
-              )}
-            </Campo>
-          </div>
-          <ElegirLugar valor={lugar} onCambio={setLugar} />
-          {fallo && <Aviso tono="mal" accion={fallo.seguir}>{fallo.mensaje}</Aviso>}
-          <Boton tono="tinta" className="justify-self-start" onClick={crear} disabled={!detalle.trim()}>
-            Usarlo con un código provisorio
-          </Boton>
-        </div>
-      )}
       <div className="flex flex-wrap gap-2">
         {modo !== "buscar" && <Boton tam="sm" Icono={Search} onClick={() => setModo("buscar")}>Es otro, buscarlo</Boton>}
-        {modo !== "nuevo" && <Boton tam="sm" Icono={Sparkles} onClick={() => setModo("nuevo")}>Es algo nuevo</Boton>}
+        <Boton tam="sm" Icono={Sparkles} onClick={() => setCreando(true)}>Es algo nuevo</Boton>
         {modo !== "parecidos" && !!parecidos.length && <Boton tam="sm" tono="suave" onClick={() => setModo("parecidos")}>Ver los {plural(parecidos.length, "parecido", "parecidos")}</Boton>}
         {onDejar && <Boton tam="sm" tono="suave" onClick={onDejar}>Dejarlo como estaba</Boton>}
       </div>
+      {creando && <HojaNuevo texto={linea.texto} unidad={linea.unidad} proveedorId={proveedorId} onCerrar={() => setCreando(false)} onListo={(r) => onElegir({ id: r.articuloId, unidad: r.unidad })} onUsar={onElegir} />}
     </div>
   );
 }

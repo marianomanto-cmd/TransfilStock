@@ -198,8 +198,10 @@ export const solicitar = operacion((c, a: ArgsSolicitar) => {
 const CONTROLES: Control[] = ["q", "b", "s", "l", "e", "p"];
 
 /** Lo que tiene que tener una familia: prefijo libre, datos con su formato, unidad y control. */
-export function problemaDeFamilia(c: Pick<Contexto, "b">, f: FamiliaNueva): string | null {
+export function problemaDeFamilia(c: Pick<Contexto, "b">, f: FamiliaNueva, solicitudId?: string): string | null {
   const cat = catalogoDe(c.b);
+  const pedida = c.b.solicitudes.todas().find((s) => s.estado === "para aprobar" && s.id !== solicitudId && s.familiaNueva && (s.familiaNueva.id === f.id.trim().toUpperCase() || plano(s.familiaNueva.nombre) === plano(f.nombre.trim())));
+  if (pedida) return `${c.b.personas.de(pedida.pedidaPor).nombre} ya pidió «${pedida.familiaNueva!.nombre}» (${pedida.familiaNueva!.id}). Es la solicitud ${pedida.numero}.`;
   const p = f.id.trim().toUpperCase();
   if (!/^[A-Z]{2,6}(-[A-Z]{2,4})?$/.test(p)) return "El prefijo lleva de 2 a 6 letras, sin números ni acentos.";
   const ya = cat.familia(p);
@@ -212,13 +214,21 @@ export function problemaDeFamilia(c: Pick<Contexto, "b">, f: FamiliaNueva): stri
   if (!UNIDADES[f.unidad]) return "Falta elegir la unidad.";
   if (!CONTROLES.includes(f.control)) return "Falta elegir el control.";
   if (!f.tramos.length) return "Falta al menos un dato que la distinga: una medida, una rosca o el código del fabricante.";
+  if (f.tramos.some((t) => !t.l.trim())) return "Hay un dato sin nombre.";
   if (new Set(f.tramos.map((t) => t.l)).size < f.tramos.length) return "Hay dos datos con el mismo nombre.";
+  for (const t of f.tramos) {
+    if (!Array.isArray(t.o)) continue;
+    if (t.o.length < 2) return `«${t.l}» necesita al menos dos valores, cada uno con sus letras.`;
+    const claves = t.o.map((o) => o[0]);
+    const repetida = claves.find((k, i) => claves.indexOf(k) !== i);
+    if (repetida) return `En «${t.l}» hay dos valores con las letras ${repetida}.`;
+  }
   const x = armar({ p, n: f.nombre, s: f.tramos, u: f.unidad, c: f.control, rubro: cat.rubro(f.rubroId)! });
   if (x.falta) return `Falta un ejemplo para «${x.falta}», o no entra en sus dígitos.`;
   return null;
 }
-function controlarFamilia(c: Contexto, f: FamiliaNueva): FamiliaNueva {
-  const p = problemaDeFamilia(c, f);
+function controlarFamilia(c: Contexto, f: FamiliaNueva, solicitudId?: string): FamiliaNueva {
+  const p = problemaDeFamilia(c, f, solicitudId);
   if (p) throw new ErrorDeStock(p);
   return { ...f, id: f.id.trim().toUpperCase(), nombre: f.nombre.trim(), tramos: f.tramos.map((t: Tramo) => ({ ...t })) };
 }
@@ -260,7 +270,7 @@ export const resolverSolicitud = operacion(
       return { solicitudId: s.id };
     }
 
-    if (s.familiaNueva) b.familiasNuevas.agregar(controlarFamilia(c, s.familiaNueva));
+    if (s.familiaNueva) b.familiasNuevas.agregar(controlarFamilia(c, s.familiaNueva, s.id));
     if (s.rubroNuevo) b.rubrosNuevos.agregar(s.rubroNuevo);
     if (s.valorNuevo && !b.valoresNuevos.get(s.valorNuevo.id)) b.valoresNuevos.agregar(s.valorNuevo);
     if (s.articuloId) {

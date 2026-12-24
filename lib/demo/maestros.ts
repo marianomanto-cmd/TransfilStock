@@ -51,11 +51,11 @@ export interface Estante {
 }
 export const ESTANTES: Estante[] = [
   { id: "A", guarda: "Tornillos y herrajes", tipo: "cajon", columnas: 6, niveles: 6 },
-  { id: "B", guarda: "Tuercas, arandelas y remaches", tipo: "cajon", columnas: 4, niveles: 6 },
-  { id: "C", guarda: "Rodamientos y transmisión", tipo: "cajon", columnas: 4, niveles: 6 },
-  { id: "D", guarda: "Eléctrico y sensores", tipo: "cajon", columnas: 6, niveles: 6 },
-  { id: "E", guarda: "Cañería, válvulas y neumática", tipo: "cajon", columnas: 5, niveles: 6 },
-  { id: "F", guarda: "Soldadura, abrasivos y protección", tipo: "cajon", columnas: 5, niveles: 6 },
+  { id: "B", guarda: "Tuercas, arandelas y remaches", tipo: "cajon", columnas: 5, niveles: 6 },
+  { id: "C", guarda: "Rodamientos y transmisión", tipo: "cajon", columnas: 5, niveles: 6 },
+  { id: "D", guarda: "Eléctrico y sensores", tipo: "cajon", columnas: 7, niveles: 6 },
+  { id: "E", guarda: "Cañería, válvulas y neumática", tipo: "cajon", columnas: 6, niveles: 6 },
+  { id: "F", guarda: "Soldadura, abrasivos y protección", tipo: "cajon", columnas: 6, niveles: 6 },
   { id: "G", guarda: "Motores, reductores y bombas", tipo: "estante", columnas: 5, niveles: 5 },
   { id: "H", guarda: "Pintura, químicos y limpieza", tipo: "estante", columnas: 5, niveles: 6 },
   { id: "T", guarda: "Herramientas que se prestan", tipo: "estante", columnas: 2, niveles: 6 },

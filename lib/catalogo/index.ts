@@ -71,7 +71,8 @@ export type Valor = string | number;
 export interface Armado {
   codigo: string;
   descripcion: string;
-  tramos: { texto: string; dato: string; valor: string }[];
+  /** `i` es el lugar del dato en la familia; la familia misma no tiene */
+  tramos: { texto: string; dato: string; valor: string; i?: number }[];
   /** primer dato que falta o no entra en sus dígitos */
   falta: string | null;
 }
@@ -92,8 +93,23 @@ export const UNIDADES: Record<string, [uno: string, varios: string]> = {
 export const conDecimales = (unidad: string) => ["m", "kg", "l", "m²"].includes(unidad);
 
 export const opciones = (s: Tramo): Opcion[] => (typeof s.o === "string" ? LISTAS[s.o] : (s.o ?? []));
-export const inicial = (s: Tramo): Valor => (s.o ? (s.x ?? opciones(s)[0][0]) : (s.x ?? ""));
+export const inicial = (s: Tramo): Valor => s.x ?? (s.o ? (opciones(s)[0]?.[0] ?? "") : "");
 export const valoresIniciales = (f: Familia) => f.s.map(inicial);
+/** Para empezar de cero: solo viene puesto lo habitual. */
+export const enBlanco = (f: Pick<Familia, "s">): Valor[] => f.s.map(() => "");
+
+/** Por qué un número no entra en el código, o null si entra o todavía no se puso. */
+export function problemaDelNumero(s: Tramo, v: Valor): string | null {
+  if (s.o || s.t || v === "") return null;
+  const n = Number(v);
+  const m = s.m ?? 1;
+  const u = s.u && !s.u.startsWith("<") ? ` ${s.u}` : "";
+  const dicho = (x: number) => String(x).replace(".", ",") + u;
+  if (!(n > 0)) return "Tiene que ser mayor que cero.";
+  if (String(Math.round(n * m)).length > (s.p ?? 0)) return `Entra hasta ${dicho((10 ** (s.p ?? 0) - 1) / m)}.`;
+  if (!s.rd && Math.abs(Math.round(n * m) - n * m) > 0.001) return `Se anota de a ${dicho(1 / m)}.`;
+  return null;
+}
 
 export const plano = (t: string) =>
   t
@@ -145,7 +161,7 @@ export function armar(f: Familia, valores: Valor[] = valoresIniciales(f)): Armad
         adelante = `${v}-`;
         const o = opciones(s).find((q) => q[0] === v);
         if (!o) falta ??= s.l;
-        tramos.unshift({ texto: String(v), dato: s.l, valor: o?.[1] ?? String(v) });
+        tramos.unshift({ texto: String(v), dato: s.l, valor: o?.[1] ?? String(v), i });
       }
       return;
     }
@@ -158,19 +174,19 @@ export function armar(f: Familia, valores: Valor[] = valoresIniciales(f)): Armad
       const lista = opciones(s);
       const elegida = lista.find((q) => q[0] === v);
       if (!elegida) falta ??= s.l;
-      const o = elegida ?? lista[0];
-      c = o[0];
-      d = s.mu && !c ? "" : (s.a ?? "") + (o[0] === o[1] ? legible(o[1]) : o[1]);
+      c = elegida ? elegida[0] : "?";
+      d = !elegida ? "…" : s.mu && !c ? "" : (s.a ?? "") + (elegida[0] === elegida[1] ? legible(elegida[1]) : elegida[1]);
     } else if (s.t) {
-      c = limpio(String(v));
-      d = (s.a ?? "") + legible(c || String(v).trim());
-      if (!c) falta ??= s.l;
+      c = limpio(String(v)) || "?";
+      d = c === "?" ? "…" : (s.a ?? "") + legible(c);
+      if (c === "?") falta ??= s.l;
     } else {
       const n = typeof v === "number" ? v : parseFloat(v.replace(",", "."));
       const p = s.p ?? 0;
       if (!(n > 0)) {
         falta ??= s.l;
-        c = d = "?";
+        c = "?";
+        d = "…";
       } else {
         const m = s.m ?? 1;
         const k = Math.round(n * m);
@@ -189,7 +205,7 @@ export function armar(f: Familia, valores: Valor[] = valoresIniciales(f)): Armad
     }
     if (c) {
       codigo.push(c);
-      tramos.push({ texto: c, dato: s.l, valor: d || opciones(s)[0]?.[1] || c });
+      tramos.push({ texto: c, dato: s.l, valor: d || opciones(s)[0]?.[1] || c, i });
     }
     if (!d) return;
     if (s.so) {

@@ -1,5 +1,7 @@
 import { describe, expect, test } from "vitest";
-import { CATALOGO, LISTAS, armar, opciones } from "@/lib/catalogo";
+import { CATALOGO, LISTAS, armar, opciones, problemaDelNumero } from "@/lib/catalogo";
+import { adivinar } from "@/lib/motor/adivinar";
+import { DATOS_COMUNES, comoSeEscribe, ejemplos, prefijoLibre, prefijoSugerido } from "@/lib/motor/proponer";
 import { catalogoDe } from "@/lib/motor/base";
 import { abrirCodigo, buscarArticulos, reconocer } from "@/lib/motor/consultas";
 import { leer } from "@/lib/motor/leer";
@@ -124,4 +126,61 @@ describe("buscador", () => {
     expect(abrirCodigo(b, "U-A-01-2")?.tipo).toBe("ubicacion");
     expect(abrirCodigo(b, "xx")).toBeNull();
   });
+});
+
+test("un nombre de papel que nadie conoce se vuelve familia y medidas", () => {
+  const casos = {
+    "RACOR T ROSCA 1/4 X 6": "QST-0025-06",
+    "TORN. ALLEN 10X30": "TOAC-M10-030",
+    "BULON HEX M12 X 60 ZINC": "TOH-M12-060-ZIN",
+    "RULEMAN 6206 2RS": "ROD-6206-2RS",
+    "CABLE UNIPOLAR 2.5 ROJO": "CAB-UNI-0250-ROJ",
+    "ORING 20X3": "OR-0200-300",
+    // Lo que el papel no dice queda sin poner.
+    "MOTOR 1 HP 4P B14": "MTA-?-B14-0100-4P",
+  };
+  for (const [texto, codigo] of Object.entries(casos)) {
+    const [x] = adivinar(CATALOGO, texto);
+    expect(armar(x.familia, x.valores).codigo, texto).toBe(codigo);
+  }
+  expect(adivinar(CATALOGO, "COSO RARO")).toEqual([]);
+});
+
+test("un número que no entra dice por qué", () => {
+  const largo = CATALOGO.familia("TOAC")!.s.find((s) => s.l === "Largo")!;
+  expect(problemaDelNumero(largo, 40)).toBeNull();
+  expect(problemaDelNumero(largo, "")).toBeNull();
+  expect(problemaDelNumero(largo, 0)).toMatch(/mayor que cero/);
+  expect(problemaDelNumero(largo, 1200)).toBe("Entra hasta 999 mm.");
+  expect(problemaDelNumero(largo, 12.5)).toBe("Se anota de a 1 mm.");
+  expect(armar(CATALOGO.familia("TOAC")!, ["", "M10", "", "", ""])).toMatchObject({ codigo: "TOAC-M10-?", falta: "Largo" });
+});
+
+test("el prefijo que se propone está libre y se parece a los del rubro", () => {
+  const casos: [string, string, RegExp][] = [
+    ["Regulador de gas con caudalímetro", "sold", /^SOL-/],
+    ["Carbones para amoladora", "mto", /^MTO-/],
+    ["Pasahilos de nylon", "cab", /^[A-Z]{2,4}(-[A-Z]{3})?$/],
+    ["Tornillo Parker", "bul", /./],
+  ];
+  for (const [nombre, rubro, forma] of casos) {
+    const p = prefijoSugerido(CATALOGO, nombre, rubro);
+    expect(p, nombre).toMatch(forma);
+    expect(p).toMatch(/^[A-Z]{2,6}(-[A-Z]{2,4})?$/);
+    expect(prefijoLibre(CATALOGO, p), p).toBe(true);
+  }
+  expect(prefijoSugerido(CATALOGO, "", "bul")).toBe("");
+});
+
+test("cada familia puede mostrar códigos de ejemplo que se vuelven a leer", () => {
+  for (const f of CATALOGO.familias.values()) {
+    const lista = ejemplos(f);
+    expect(lista.length, f.p).toBeGreaterThan(0);
+    for (const a of lista) expect(CATALOGO.leer(a.codigo)?.familia.p, a.codigo).toBe(f.p);
+  }
+  for (const d of DATOS_COMUNES) {
+    const f = { p: "ZZZ", n: "Prueba", s: [d.tramo], u: "u", c: "q" as const, rubro: CATALOGO.rubro("bul")! };
+    expect(armar(f).falta, d.nombre).toBeNull();
+    expect(comoSeEscribe(d.tramo), d.nombre).toMatch(/\.$/);
+  }
 });

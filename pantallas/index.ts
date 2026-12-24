@@ -17,6 +17,16 @@ const CARGAS: Record<string, Carga> = {
   prestamos: () => import("./prestamos"),
   escanear: () => import("./escanear"),
   "q/:id": () => import("./q"),
+  articulos: () => import("./articulos"),
+  "articulos/nuevo": () => import("./articulo-nuevo"),
+  "articulos/:id": () => import("./articulo"),
+  solicitudes: () => import("./solicitudes"),
+  etiquetas: () => import("./etiquetas"),
+  familias: () => import("./familias"),
+  "familias/nueva": () => import("./familia-nueva"),
+  "familias/:id": () => import("./familia"),
+  estantes: () => import("./estantes"),
+  "estantes/:id": () => import("./estantes"),
 };
 export const PANTALLAS: Record<string, P | undefined> = Object.fromEntries(Object.entries(CARGAS).map(([k, c]) => [k, lazy(c)]));
 

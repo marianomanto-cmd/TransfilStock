@@ -6,11 +6,13 @@ const dosDecimales = new Intl.NumberFormat("es-AR", { minimumFractionDigits: 2, 
 const menos = (t: string) => t.replace("-", "−");
 
 export const numero = (n: number) => menos(decimal.format(n));
-/** 24 u, 12,5 m */
-export const cantidad = (n: number, unidad: string) => `${numero(n)} ${unidad}`;
+/** Los rollos y los tubos no tienen abreviatura. */
+const breve = (n: number, unidad: string) => (unidad.length > 2 && UNIDADES[unidad] ? UNIDADES[unidad][Math.abs(n) === 1 ? 0 : 1] : unidad);
+/** 24 u, 12,5 m, 3 rollos */
+export const cantidad = (n: number, unidad: string) => `${numero(n)} ${breve(n, unidad)}`;
 /** 24 unidades, 1 metro */
 export const cantidadLarga = (n: number, unidad: string) => `${numero(n)} ${UNIDADES[unidad]?.[Math.abs(n) === 1 ? 0 : 1] ?? unidad}`;
-export const conSigno = (n: number, unidad = "") => `${n > 0 ? "+" : ""}${numero(n)}${unidad && ` ${unidad}`}`;
+export const conSigno = (n: number, unidad = "") => `${n > 0 ? "+" : ""}${numero(n)}${unidad && ` ${breve(n, unidad)}`}`;
 
 /** Importe en pesos, a partir de centavos. */
 export const pesos = (centavos: number) => {

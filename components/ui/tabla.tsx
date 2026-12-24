@@ -15,6 +15,8 @@ export interface Columna<F> {
   valor?: (f: F) => Valor;
   /** cómo sale en la planilla, si no es igual al valor */
   planilla?: (f: F) => Valor;
+  /** no se muestra: solo sale en la planilla */
+  soloPlanilla?: boolean;
   numero?: boolean;
   className?: string;
   /** en el celular cada fila es una tarjeta: dónde va este dato */
@@ -25,9 +27,10 @@ export interface Columna<F> {
 
 const TANDA = 60;
 
-export function Tabla<F extends object>({ filas, columnas, clave, ruta, orden: inicial, planilla, vacio, pie, className }: { filas: F[]; columnas: Columna<F>[]; clave: (f: F) => string; ruta?: (f: F) => string | undefined; /** columna y sentido con que arranca */ orden?: [titulo: string, sentido: 1 | -1]; /** nombre del archivo para bajar */ planilla?: string; vacio?: ReactNode; pie?: ReactNode; className?: string }) {
+export function Tabla<F extends object>({ filas, columnas: todas, clave, ruta, orden: inicial, planilla, vacio, pie, className }: { filas: F[]; columnas: Columna<F>[]; clave: (f: F) => string; ruta?: (f: F) => string | undefined; /** columna y sentido con que arranca */ orden?: [titulo: string, sentido: 1 | -1]; /** nombre del archivo para bajar */ planilla?: string; vacio?: ReactNode; pie?: ReactNode; className?: string }) {
   const [orden, setOrden] = useState(inicial);
   const [hasta, setHasta] = useState(TANDA);
+  const columnas = todas.filter((c) => !c.soloPlanilla);
   const por = orden && columnas.find((c) => c.titulo === orden[0]);
   const ordenadas = por?.valor ? [...filas].sort((x, y) => comparar(por.valor!(x), por.valor!(y)) * orden![1]) : filas;
   const visibles = ordenadas.slice(0, hasta);
@@ -64,7 +67,7 @@ export function Tabla<F extends object>({ filas, columnas, clave, ruta, orden: i
             {visibles.map((f) => (
               <tr key={clave(f)} onClick={abrir(f)} className={cn("border-b border-linea last:border-0", ruta?.(f) && "cursor-pointer hover:bg-fondo/70")}>
                 {columnas.map((c) => (
-                  <td key={c.titulo} className={cn("px-3 py-2.5 align-middle first:pl-5 last:pr-5", c.numero && "text-right tabular-nums", c.className)}>
+                  <td key={c.titulo} className={cn("px-3 py-2.5 align-middle first:pl-5 last:pr-5", c.numero && "text-right whitespace-nowrap tabular-nums", c.className)}>
                     {c.celda(f)}
                   </td>
                 ))}
@@ -82,7 +85,7 @@ export function Tabla<F extends object>({ filas, columnas, clave, ruta, orden: i
             <li key={clave(f)} onClick={abrir(f)} className={cn("px-4 py-3.5", ruta?.(f) && "cursor-pointer active:bg-fondo")}>
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0 flex-1">{en("titulo").map((c) => <div key={c.titulo}>{c.celda(f)}</div>)}</div>
-                {van("extremo").map((c) => <div key={c.titulo} className="shrink-0 text-right">{c.celda(f)}</div>)}
+                <div className="shrink-0 text-right">{van("extremo").map((c) => <div key={c.titulo}>{c.celda(f)}</div>)}</div>
               </div>
               {van("detalle").map((c) => <div key={c.titulo} className="mt-1 text-[15px] text-piedra">{c.celda(f)}</div>)}
               {!!datos.length && (
@@ -111,7 +114,7 @@ export function Tabla<F extends object>({ filas, columnas, clave, ruta, orden: i
             )}
           </p>
           {planilla && (
-            <Boton tam="sm" tono="suave" Icono={Download} onClick={() => { const cs = columnas.filter((c) => c.planilla || c.valor); bajarPlanilla(planilla, cs.map((c) => c.titulo), ordenadas.map((f) => cs.map((c) => (c.planilla ?? c.valor)!(f)))); }}>
+            <Boton tam="sm" tono="suave" Icono={Download} onClick={() => { const cs = todas.filter((c) => c.planilla || c.valor); bajarPlanilla(planilla, cs.map((c) => c.titulo), ordenadas.map((f) => cs.map((c) => (c.planilla ?? c.valor)!(f)))); }}>
               Bajar planilla
             </Boton>
           )}

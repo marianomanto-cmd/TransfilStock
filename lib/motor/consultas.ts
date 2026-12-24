@@ -1,7 +1,8 @@
 /** Todo lo que se mira. Ninguna de estas funciones escribe. */
 import { type Base, catalogoDe, r3 } from "./base";
 import { leer as leerCodigo } from "./leer";
-import { CATALOGO, armar, plano } from "@/lib/catalogo";
+import { SINONIMOS, palabras } from "./palabras";
+import { armar, plano } from "@/lib/catalogo";
 import { diasEntre, mes as mesDe, sumarMeses } from "@/lib/fechas";
 import type { Ajuste, Articulo, Conteo, Destino, Movimiento, NotaPedido, Oc, Recepcion, RenglonNota, TipoMovimiento, Ubicacion, Vale } from "./tipos";
 
@@ -48,6 +49,10 @@ export function respaldo(b: Base, m: Movimiento): string {
   if (m.renglonId) return papel(b.recepciones.de(b.renglonesRecepcion.de(m.renglonId).recepcionId));
   if (m.tipo === "traslado") return `De ${m.ubicacionId} a ${m.haciaId}`;
   if (m.destino) return nombreDestino(b, m.destino);
+  if (m.tipo === "armado_entra" && m.detalle === "Armado propio") {
+    const n = b.movimientos.por("grupo", m.grupo).filter((x) => x.tipo === "armado_sale").length;
+    return `Con ${n} ${n === 1 ? "material" : "materiales"}`;
+  }
   return m.detalle ?? "";
 }
 export function rutaRespaldo(b: Base, m: Movimiento): string | undefined {
@@ -142,47 +147,12 @@ export function reparto(b: Base, ajustes: Ajuste[]) {
 
 /* ---------- buscador ---------- */
 
-const SINONIMOS: Record<string, string[]> = {
-  bulon: ["tornillo"],
-  bulones: ["tornillo"],
-  tornillos: ["tornillo"],
-  tornillo: ["bulon"],
-  ruleman: ["rodamiento"],
-  rulemanes: ["rodamiento"],
-  rulman: ["rodamiento"],
-  grower: ["grover", "muelle"],
-  corona: ["engranaje"],
-  pinon: ["engranaje"],
-  prisionero: ["gusanillo"],
-  precintos: ["precinto"],
-  guantes: ["guante"],
-  careta: ["mascara"],
-  tubo: ["cano"],
-  llave: ["valvula"],
-  bornera: ["borne"],
-  termica: ["termomagnetica"],
-  disyuntor: ["diferencial"],
-  plc: ["controlador"],
-  fotocelula: ["fotoelectrico"],
-  aerosol: ["aerosol"],
-};
-const FRACCIONES: Record<string, string> = { "¼": "1/4", "½": "1/2", "¾": "3/4", "⅓": "1/3", "⅛": "1/8", "⅜": "3/8", "⅝": "5/8" };
-/** "Bulón Allen 6x40" → bulon, allen, 6, 40. Una pulgada se puede escribir ¼" o 1/4. */
-const palabras = (t: string) =>
-  plano(t)
-    .replace(/[¼½¾⅓⅛⅜⅝]/g, (f) => ` ${FRACCIONES[f]} `)
-    .replace(/([\d/])\s*[x×*]\s*(?=\d)/g, "$1 ")
-    .replace(/[^a-z0-9.,/-]+/g, " ")
-    .replace(/(\d),(\d)/g, "$1.$2")
-    .split(/\s+/)
-    .filter((p) => p && p !== "de" && p !== "para" && p !== "con" && p !== "mm");
-
 const textos = new WeakMap<Articulo, { alias: number; texto: string }>();
 function textoDe(b: Base, a: Articulo) {
   const alias = b.alias.por("articuloId", a.id);
   let t = textos.get(a);
   if (!t || t.alias !== alias.length) {
-    const f = CATALOGO.familia(a.familia);
+    const f = catalogoDe(b).familia(a.familia);
     const partes = [a.codigo, a.codigo.replace(/-/g, " "), a.descripcion, f?.no ?? "", f?.rubro.nombre ?? "", ...alias.map((x) => x.texto)];
     t = { alias: alias.length, texto: ` ${palabras(partes.join(" ")).join(" ")} ` };
     textos.set(a, t);
@@ -710,4 +680,18 @@ export function lugaresLibres(b: Base) {
   for (const a of activos(b)) ocupados.add(a.ubicacionId);
   for (const e of b.existencias.todas()) if (e.cantidad) ocupados.add(e.ubicacionId);
   return b.ubicaciones.todas().filter((u) => !ocupados.has(u.id));
+}
+
+/** Un cajón vacío cerca de lo que más se le parece: su familia, su rubro o lo que haya. */
+export function lugarSugerido(b: Base, familia: string, rubro?: string): string {
+  const libres = lugaresLibres(b);
+  const vecinos = activos(b).filter((a) => a.familia === familia);
+  const lista = vecinos.length ? vecinos : activos(b).filter((a) => a.rubro === rubro);
+  const cuantos = new Map<string, number>();
+  for (const a of lista) {
+    const e = b.ubicaciones.de(a.ubicacionId).estante;
+    cuantos.set(e, (cuantos.get(e) ?? 0) + 1);
+  }
+  const [estante] = [...cuantos].sort((x, y) => y[1] - x[1])[0] ?? [];
+  return (libres.find((u) => u.estante === estante) ?? libres[0] ?? b.ubicaciones.todas()[0]).id;
 }

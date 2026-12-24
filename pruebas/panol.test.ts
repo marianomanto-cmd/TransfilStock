@@ -95,7 +95,7 @@ describe("contar", () => {
     const contar = (n: number) => {
       const { conteoId, renglones } = hacer(b, "panol", "abrirConteo", { motivo: "x", renglones: paraContar(b, { articulo: id }) });
       expect(renglones).toHaveLength(1);
-      return { conteoId, renglon: renglones[0], ...hacer(b, "panol", "cargarConteo", { conteoId, contado: { [renglones[0]]: n } }) };
+      return { ...hacer(b, "panol", "cargarConteo", { conteoId, contado: { [renglones[0]]: n } }), renglon: renglones[0] };
     };
     expect(contar(3).conDiferencia).toBe(0);
     expect(conteoEnCurso(b, id)).toBeUndefined();

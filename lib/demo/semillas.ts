@@ -502,7 +502,11 @@ export function sembrar(hoy: string): Base {
     }
     if (elegidos.size) hacer("lino", "entregar", { destino, personaId, renglones: [...elegidos].map(([c, q]) => saca(c, q)) });
   };
-  const CONTABLES = UBICACIONES.filter((u) => u.tipo === "cajon" && u.nivel === 1 && u.id !== "D-01-1").map((u) => u.id.slice(0, 4));
+  /** Las columnas de cajones que tienen algo, para contar una distinta cada vez. */
+  const contables = () => {
+    const con = new Set(b.existencias.todas().map((e) => e.ubicacionId.slice(0, 4)));
+    return [...new Set(UBICACIONES.filter((u) => u.tipo === "cajon").map((u) => u.id.slice(0, 4)))].filter((c) => con.has(c) && c !== "D-01");
+  };
   let columna = 0;
   habiles.forEach((dia, i) => {
     if (i === 0) return;
@@ -518,8 +522,11 @@ export function sembrar(hoy: string): Base {
     }
     const semana = new Date(`${dia}T12:00:00Z`).getUTCDay();
     if (semana % 2 === 0 && i < N - 4) {
-      const donde = CONTABLES[columna++ % CONTABLES.length];
-      agendar(dia, "14:40", () => contar(donde));
+      const n = columna++;
+      agendar(dia, "14:40", () => {
+        const c = contables();
+        contar(c[n % c.length]);
+      });
     }
   });
   const contar = (donde: string, diferencias?: Record<string, number>) => {
