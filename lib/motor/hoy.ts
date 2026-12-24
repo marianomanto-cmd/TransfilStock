@@ -76,7 +76,7 @@ const POR_ROL: Record<Rol, (b: Base, hoy: string, yo: Persona) => Pendiente[]> =
       });
     }
     for (const a of enRojo(b))
-      r.push({ id: a.id, icono: "contar", titulo: a.codigo, detalle: `El sistema dice ${cantidad(a.existencia, a.unidad)}. Hay que contarlo`, accion: "Contar", ruta: `/contar?articulo=${a.id}`, urgente: true });
+      r.push({ id: a.id, icono: "contar", titulo: a.descripcion, detalle: `${a.codigo}. El sistema dice ${cantidad(a.existencia, a.unidad)} y hay que contarlo`, accion: "Contar", ruta: `/contar?articulo=${a.id}`, urgente: true });
     for (const k of b.conteos.todas().filter((x) => x.estado === "abierto"))
       r.push({ id: k.id, icono: "contar", titulo: k.motivo, detalle: `Conteo ${k.numero}, sin terminar`, accion: "Contar", ruta: `/contar/${k.id}`, urgente: true });
     for (const n of b.notas.todas().filter((x) => x.estado === "enviada"))

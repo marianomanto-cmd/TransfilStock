@@ -1,5 +1,8 @@
-import { expect, test } from "vitest";
-import { enCamino, prestado } from "@/lib/motor/consultas";
+import { describe, expect, test } from "vitest";
+import { papelesDeMuestra } from "@/lib/demo/documentos";
+import { sembrar } from "@/lib/demo/semillas";
+import { ejecutar } from "@/lib/motor";
+import { consumoOc, enCamino, prestado } from "@/lib/motor/consultas";
 import { articulo, baseDePrueba, hacer, pesos } from "./base";
 
 const alSector = { tipo: "sector", id: "armado" } as const;
@@ -53,4 +56,32 @@ test("lo que el proveedor ya no va a mandar deja de estar en camino", () => {
   hacer(b, "compras", "cerrarNota", { notaId });
   expect(enCamino(b, id)).toBe(0);
   expect(b.notas.de(notaId).estado).toBe("recibida");
+});
+
+describe("entrega inmediata", () => {
+  test("lo que un vale esperaba entra y sale en el mismo paso, y el vale queda cumplido", () => {
+    const b = sembrar("2026-12-09");
+    const vale = b.vales.de("V0227");
+    const pedido = b.renglonesVale.por("valeId", vale.id).find((x) => x.entregada < x.cantidad)!;
+    const papel = papelesDeMuestra(b, "2026-12-09").find((p) => p.id === "ceibo")!;
+    const antes = b.articulos.de(pedido.articuloId).existencia;
+    const r = ejecutar(
+      b,
+      "recibir",
+      {
+        proveedorId: papel.proveedorId,
+        tipo: papel.tipo,
+        documento: papel.numero,
+        fechaDocumento: papel.fecha,
+        notaId: papel.notaId,
+        renglones: [{ texto: papel.renglones[0].texto, articuloId: pedido.articuloId, segunPapel: 1, cantidad: 1, series: papel.renglones[0].series, entrega: { destino: vale.destino, personaId: vale.personaId, valeId: vale.id } }],
+      },
+      { id: "x1", usuarioId: "lino", fecha: "2026-12-09T15:00" },
+    );
+    expect(r.series).toHaveLength(1);
+    expect(b.articulos.de(pedido.articuloId).existencia).toBe(antes);
+    expect(b.vales.de(vale.id).estado).toBe("entregado");
+    expect(b.series.de(r.series[0]).destino).toMatchObject({ tipo: "oc", id: "1043" });
+    expect(consumoOc(b, "1043").find((x) => x.articulo.id === pedido.articuloId)?.cantidad).toBe(1);
+  });
 });

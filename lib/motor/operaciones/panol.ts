@@ -81,7 +81,7 @@ export interface RenglonARecibir {
   /** centavos por unidad, si el papel es una factura */
   precio?: number;
   /** va directo a la máquina: se escriben juntos el ingreso y el egreso */
-  entrega?: { destino: Destino; personaId: string };
+  entrega?: { destino: Destino; personaId: string; valeId?: string };
 }
 
 export interface ArgsRecibir {
@@ -222,12 +222,16 @@ export const recibir = operacion((c, a: ArgsRecibir) => {
       c.mover({ ...base, cantidad });
     }
     if (recordarNombre(c, art, rr.texto, prov.id)) nuevosNombres.push(rr.texto);
-    if (r.entrega)
-      sacar(c, art, { cantidad, ubicacionId, series: propias.length ? propias : undefined }, {
-        destino: c.destino(r.entrega.destino),
-        personaId: r.entrega.personaId,
-        detalle: "Entrega inmediata",
-      });
+    if (r.entrega) {
+      const { personaId, valeId } = r.entrega;
+      const destino = c.destino(r.entrega.destino);
+      sacar(c, art, { cantidad, ubicacionId, series: propias.length ? propias : undefined }, { destino, personaId, valeId, detalle: "Entrega inmediata" });
+      if (destino.tipo === "oc") consumirReserva(c, art.id, destino.id, cantidad);
+      if (valeId) {
+        anotarEnVale(c, valeId, art.id, cantidad);
+        actualizarVale(c, b.vales.de(valeId));
+      }
+    }
   }
   if (a.notaId) actualizarNota(c, a.notaId);
   // Con factura en la mano se cruza ahora; con remito, puede que la factura haya llegado antes.
@@ -426,26 +430,28 @@ export const entregar = operacion((c, a: ArgsEntregar) => {
     if (destino.tipo === "oc") consumirReserva(c, art.id, destino.id, r.cantidad);
     const queda = r3(b.existencias.por("articuloId", art.id).reduce((s, e) => s + e.cantidad, 0));
     if (queda < 0) enRojo.push({ articuloId: art.id, saldo: queda });
-    if (vale) {
-      let q = r.cantidad;
-      for (const rv of b.renglonesVale.por("valeId", vale.id)) {
-        if (rv.articuloId !== art.id || q <= 0) continue;
-        const parte = Math.min(q, Math.max(0, r3(rv.cantidad - rv.entregada)));
-        b.renglonesVale.cambiar(rv.id, { entregada: r3(rv.entregada + parte) });
-        q = r3(q - parte);
-      }
-      // Se entregó algo que el vale no pedía: queda agregado al vale.
-      if (q > 0) {
-        const rv = b.renglonesVale.por("valeId", vale.id).find((x) => x.articuloId === art.id);
-        if (rv) b.renglonesVale.cambiar(rv.id, { entregada: r3(rv.entregada + q) });
-        else b.renglonesVale.agregar({ id: c.id("RV"), valeId: vale.id, articuloId: art.id, cantidad: q, entregada: q });
-      }
-    }
+    if (vale) anotarEnVale(c, vale.id, art.id, r.cantidad);
   }
   if (vale) actualizarVale(c, vale);
   c.costear();
   return { grupo: c.grupo, renglones: renglones.length, enRojo };
 });
+
+function anotarEnVale(c: Contexto, valeId: string, articuloId: string, cantidad: number) {
+  const { b } = c;
+  let q = cantidad;
+  for (const rv of b.renglonesVale.por("valeId", valeId)) {
+    if (rv.articuloId !== articuloId || q <= 0) continue;
+    const parte = Math.min(q, Math.max(0, r3(rv.cantidad - rv.entregada)));
+    b.renglonesVale.cambiar(rv.id, { entregada: r3(rv.entregada + parte) });
+    q = r3(q - parte);
+  }
+  if (q <= 0) return;
+  // Se entregó algo que el vale no pedía: queda agregado al vale.
+  const rv = b.renglonesVale.por("valeId", valeId).find((x) => x.articuloId === articuloId);
+  if (rv) b.renglonesVale.cambiar(rv.id, { entregada: r3(rv.entregada + q) });
+  else b.renglonesVale.agregar({ id: c.id("RV"), valeId, articuloId, cantidad: q, entregada: q });
+}
 
 export function actualizarVale(c: Contexto, vale: Vale) {
   const rs = c.b.renglonesVale.por("valeId", vale.id);

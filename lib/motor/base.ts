@@ -163,6 +163,10 @@ export class Base {
   ultimo(serie: string): number {
     return this.contadores.get(serie)?.valor ?? 0;
   }
+  /** Las mismas tablas con otra identidad, para que la pantalla note que algo cambió. */
+  vista(): Base {
+    return Object.assign(Object.create(Base.prototype), this);
+  }
 }
 
 /** Un error que se le muestra a la persona: dice qué pasó y cómo seguir. */
@@ -176,14 +180,14 @@ export class ErrorDeStock extends Error {
   }
 }
 
-const catalogos = new WeakMap<Base, { clave: string; catalogo: Catalogo }>();
+const catalogos = new WeakMap<Tabla<T.FamiliaNueva>, { clave: string; catalogo: Catalogo }>();
 /** El catálogo con las familias y los valores que se fueron aprobando. */
 export function catalogoDe(b: Base): Catalogo {
   const clave = `${b.familiasNuevas.cantidad}.${b.valoresNuevos.cantidad}.${b.rubrosNuevos.cantidad}`;
   if (clave === "0.0.0") return CATALOGO;
-  let c = catalogos.get(b);
+  let c = catalogos.get(b.familiasNuevas);
   if (c?.clave !== clave)
-    catalogos.set(b, (c = { clave, catalogo: new Catalogo(b.familiasNuevas.todas(), b.valoresNuevos.todas(), b.rubrosNuevos.todas()) }));
+    catalogos.set(b.familiasNuevas, (c = { clave, catalogo: new Catalogo(b.familiasNuevas.todas(), b.valoresNuevos.todas(), b.rubrosNuevos.todas()) }));
   return c.catalogo;
 }
 

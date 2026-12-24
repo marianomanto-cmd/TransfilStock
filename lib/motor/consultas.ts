@@ -15,6 +15,8 @@ export function nombreDestino(b: Base, d: Destino | undefined): string {
   if (d.tipo === "oc") return `OC ${d.id}${d.maquina ? `, ${d.maquina}` : ""}`;
   return (d.tipo === "sector" ? b.sectores.get(d.id)?.nombre : b.personas.get(d.id)?.nombre) ?? d.id;
 }
+/** El destino adentro de una frase: "para la OC 1043", "para Tableros". */
+export const elDestino = (b: Base, d: Destino | undefined) => (d?.tipo === "oc" ? "la " : "") + nombreDestino(b, d);
 export const NOMBRE_TIPO: Record<TipoMovimiento, string> = {
   inicial: "Inventario inicial",
   ingreso: "Ingreso",
@@ -640,4 +642,12 @@ export function exactitud(b: Base) {
       return { conteo: k, contados: rs.length, bien: rs.filter((r) => r.contado === r.sistema).length };
     })
     .sort((x, y) => x.conteo.contadoEl!.localeCompare(y.conteo.contadoEl!));
+}
+
+/** Los lugares donde no hay nada ni se guarda nada de costumbre. */
+export function lugaresLibres(b: Base) {
+  const ocupados = new Set<string>();
+  for (const a of activos(b)) ocupados.add(a.ubicacionId);
+  for (const e of b.existencias.todas()) if (e.cantidad) ocupados.add(e.ubicacionId);
+  return b.ubicaciones.todas().filter((u) => !ocupados.has(u.id));
 }
