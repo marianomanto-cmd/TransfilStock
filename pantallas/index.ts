@@ -1,4 +1,5 @@
 import { type ComponentType, lazy } from "react";
+import { abrirLectorQr } from "@/lib/lector-qr";
 
 type P = ComponentType<{ id?: string }>;
 type Carga = () => Promise<{ default: P }>;
@@ -55,7 +56,8 @@ export function cualPantalla([una = "", dos, tres]: string[]) {
   if (!dos) return una;
   return `${una}/${dos}` in PANTALLAS ? `${una}/${dos}` : `${una}/:id`;
 }
+/** Trae todas las pantallas cuando el equipo está libre, y avisa cuando terminó. */
 export function precargar() {
   const ocioso = globalThis.requestIdleCallback ?? ((f: () => void) => setTimeout(f, 400));
-  ocioso(() => Object.values(CARGAS).forEach((c) => void c().catch(() => {})));
+  return new Promise<void>((listo) => ocioso(() => void Promise.allSettled([...Object.values(CARGAS), abrirLectorQr].map((c) => c())).then(() => listo())));
 }

@@ -128,6 +128,8 @@ const TIPOS = { oc: "Una OC", sector: "Un sector", persona: "Una persona" } as c
 export function ElegirDestino({ valor, onCambio, tipos = ["oc", "sector", "persona"], tipoInicial = "oc", conMaquina = true }: { valor: Destino | null; onCambio: (d: Destino | null) => void; tipos?: Destino["tipo"][]; tipoInicial?: Destino["tipo"]; conMaquina?: boolean }) {
   const { b } = useStock();
   const [tipo, setTipo] = useState<Destino["tipo"]>(valor?.tipo ?? tipoInicial);
+  // Con la OC elegida, las demás se esconden: lo que sigue queda a mano.
+  const [todas, setTodas] = useState(false);
   const visible = valor?.tipo ?? tipo;
   const oc = visible === "oc" ? b.ocs.get(valor?.id) : undefined;
   return (
@@ -144,15 +146,18 @@ export function ElegirDestino({ valor, onCambio, tipos = ["oc", "sector", "perso
         />
       )}
       {visible === "oc" && (
-        <ul className="grid gap-2 @lg:grid-cols-2">
-          {ocsAbiertas(b).map((o) => {
+        <ul className={cn("grid gap-2", (!oc || todas) && "@lg:grid-cols-2")}>
+          {(oc && !todas ? [oc] : ocsAbiertas(b)).map((o) => {
             const elegida = o.id === valor?.id;
             return (
               <li key={o.id}>
                 <button
                   type="button"
                   aria-pressed={elegida}
-                  onClick={() => onCambio({ tipo: "oc", id: o.id, maquina: o.maquinas.length === 1 ? o.maquinas[0] : undefined })}
+                  onClick={() => {
+                    setTodas(elegida && !todas);
+                    if (!elegida) onCambio({ tipo: "oc", id: o.id, maquina: o.maquinas.length === 1 ? o.maquinas[0] : undefined });
+                  }}
                   className={cn("h-full w-full rounded-lg border px-3.5 py-2.5 text-left transition-colors", elegida ? "border-tinta bg-tinta text-white" : "border-linea-fuerte bg-hoja hover:bg-fondo")}
                 >
                   <span className="font-semibold">OC {o.id}</span>
@@ -163,6 +168,13 @@ export function ElegirDestino({ valor, onCambio, tipos = ["oc", "sector", "perso
               </li>
             );
           })}
+          {oc && !todas && (
+            <li>
+              <button type="button" onClick={() => setTodas(true)} className="h-9 text-[15px] text-piedra underline underline-offset-3 hover:text-tinta">
+                Elegir otra OC
+              </button>
+            </li>
+          )}
         </ul>
       )}
       {oc && conMaquina && oc.maquinas.length > 1 && (

@@ -30,7 +30,12 @@ interface Guardado {
   hechas: Hecha[];
   /** pantallas y cosas que ya se miraron, para el recorrido */
   vistas: string[];
+  /** se trabaja sin señal: se cayó la red o alguien tocó el botón */
+  corte?: "red" | "boton";
+  /** lo que se hizo sin señal y espera para subir */
+  cola: string[];
 }
+const nuevo = (desde: string, vistas: string[] = []): Guardado => ({ version: VERSION, desde, hechas: [], vistas, cola: [] });
 
 export interface Demo {
   estado: "inicial" | "cargando" | "lista";
@@ -49,12 +54,11 @@ export interface Demo {
 const VACIA = new Base();
 const INICIAL: Demo = { estado: "inicial", b: VACIA, hoy: "2026-01-01T00:00", desde: "2026-01-01", senal: true, cola: 0, vistas: new Set() };
 
-class Tienda {
+export class Tienda {
   private base = VACIA;
   private demo = INICIAL;
   private oyentes = new Set<() => void>();
-  private guardado: Guardado = { version: VERSION, desde: "", hechas: [], vistas: [] };
-  private cola: string[] = [];
+  private guardado = nuevo("");
 
   suscribir = (f: () => void) => {
     this.oyentes.add(f);
@@ -68,7 +72,8 @@ class Tienda {
   }
   /** Avisa que la base cambió. */
   private refrescar(cambios: Partial<Demo> = {}) {
-    this.publicar({ b: this.base.vista(), hoy: ahora(), desde: this.guardado.desde, cola: this.cola.length, vistas: new Set(this.guardado.vistas), ...cambios });
+    const { desde, corte, cola, vistas } = this.guardado;
+    this.publicar({ b: this.base.vista(), hoy: ahora(), desde, senal: !corte, cola: cola.length, vistas: new Set(vistas), ...cambios });
   }
 
   /* ---------- abrir ---------- */
@@ -96,7 +101,7 @@ class Tienda {
     let aviso: string | undefined;
     if (g && g.version !== VERSION && g.hechas.length) aviso = "La demo se actualizó y arrancó de nuevo con los datos de hoy.";
     // Sin nada cargado, los datos se corren para terminar siempre esta mañana.
-    this.guardado = g && g.version === VERSION && (g.hechas.length || g.desde === hoy) ? g : { version: VERSION, desde: hoy, hechas: [], vistas: g?.version === VERSION ? g.vistas : [] };
+    this.guardado = g && g.version === VERSION && (g.hechas.length || g.desde === hoy) ? g : nuevo(hoy, g?.version === VERSION ? g.vistas : []);
     const base = sembrar(this.guardado.desde);
     let perdidas = 0;
     for (const h of this.guardado.hechas) if (!repetir(base, h)) perdidas++;
@@ -112,16 +117,11 @@ class Tienda {
     if (!g || g.version !== VERSION) return;
     const mias = this.guardado.hechas;
     const sigue = g.desde === this.guardado.desde && g.hechas.length >= mias.length && mias.every((h, i) => h.id === g.hechas[i].id);
-    if (sigue && g.hechas.length === mias.length) return;
-    if (!sigue) {
-      this.guardado = g;
-      this.base = sembrar(g.desde);
-      for (const h of g.hechas) repetir(this.base, h);
-    } else {
-      for (const h of g.hechas.slice(mias.length)) repetir(this.base, h);
-      this.guardado = g;
-    }
-    this.refrescar();
+    if (!sigue) this.base = sembrar(g.desde);
+    for (const h of sigue ? g.hechas.slice(mias.length) : g.hechas) repetir(this.base, h);
+    const igual = JSON.stringify(g) === JSON.stringify(this.guardado);
+    this.guardado = g;
+    if (!igual) this.refrescar();
   }
   private guardar() {
     try {
@@ -142,8 +142,7 @@ class Tienda {
     const reloj = ahora();
     const h: Hecha = { id: nuevoId(), nombre, args, quien: persona.id, fecha: reloj > previa ? reloj : previa };
     const r = ejecutar(this.base, nombre, args, { id: h.id, usuarioId: h.quien, fecha: h.fecha });
-    this.guardado = { ...this.guardado, hechas: [...this.guardado.hechas, h] };
-    if (!senal) this.cola.push(h.id);
+    this.guardado = { ...this.guardado, hechas: [...this.guardado.hechas, h], cola: senal ? this.guardado.cola : [...this.guardado.cola, h.id] };
     this.guardar();
     this.refrescar({ aviso: undefined });
     return r;
@@ -167,20 +166,25 @@ class Tienda {
   /** El número de la última operación, para poder deshacerla. */
   ultima = () => this.guardado.hechas.at(-1)?.id ?? "";
 
+  /** Se corta la señal: lo que se haga queda guardado y espera. */
+  cortar = (corte: "red" | "boton") => {
+    if (this.guardado.corte) return;
+    this.guardado = { ...this.guardado, corte };
+    this.guardar();
+    this.refrescar();
+  };
+  /** Por qué se está sin señal, si se está. */
+  corte = () => this.guardado.corte;
   /** Vuelve la señal y sube lo que esperaba. El número único de cada carga evita que entre dos veces. */
-  senal = (hay: boolean) => {
-    if (hay === this.demo.senal) return 0;
-    if (!hay) {
-      this.publicar({ senal: false });
-      return 0;
-    }
+  volverSenal = () => {
+    const esperaban = this.guardado.hechas.filter((h) => this.guardado.cola.includes(h.id));
     const antes = this.base.movimientos.cantidad;
-    const esperaban = this.cola;
-    for (const id of esperaban) repetir(this.base, this.guardado.hechas.find((h) => h.id === id)!);
+    for (const h of esperaban) repetir(this.base, h);
     if (this.base.movimientos.cantidad !== antes) throw new Error("Una carga entró dos veces");
-    this.cola = [];
+    this.guardado = { ...this.guardado, corte: undefined, cola: [] };
     if (esperaban.length) this.anotarVista("subida");
-    this.refrescar({ senal: true });
+    this.guardar();
+    this.refrescar();
     return esperaban.length;
   };
 
@@ -207,11 +211,10 @@ class Tienda {
 
   /** Borra lo hecho y vuelve a los datos de hoy. */
   reiniciar = () => {
-    this.cola = [];
-    this.guardado = { version: VERSION, desde: dia(ahora()), hechas: [], vistas: [] };
+    this.guardado = nuevo(dia(ahora()));
     this.base = sembrar(this.guardado.desde);
     this.guardar();
-    this.refrescar({ senal: true, aviso: undefined });
+    this.refrescar({ aviso: undefined });
   };
 }
 
@@ -227,7 +230,7 @@ function lee(s: Storage, clave: string) {
 function guardadoValido(): Guardado | null {
   try {
     const g = JSON.parse(lee(localStorage, CLAVE) ?? "null") as Guardado | null;
-    return g && Array.isArray(g.hechas) && Array.isArray(g.vistas) && /^\d{4}-\d\d-\d\d$/.test(g.desde) ? g : null;
+    return g && Array.isArray(g.hechas) && Array.isArray(g.vistas) && /^\d{4}-\d\d-\d\d$/.test(g.desde) ? { ...g, cola: g.cola ?? [] } : null;
   } catch {
     return null;
   }

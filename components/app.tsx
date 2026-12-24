@@ -7,6 +7,7 @@ import { Cascaron } from "@/components/cascaron/cascaron";
 import { Boton } from "@/components/ui/boton";
 import { Aviso, Panel, Vacio } from "@/components/ui/basicos";
 import { useRuta } from "@/lib/estado/ruta";
+import { prepararSinRed } from "@/lib/estado/sin-red";
 import { tienda, useDemo } from "@/lib/estado/tienda";
 import { Entrada } from "@/pantallas/entrada";
 import { PANTALLAS, cualPantalla, precargar } from "@/pantallas";
@@ -26,7 +27,7 @@ export function App() {
     tienda.abrir();
   }, []);
   useEffect(() => {
-    if (estado === "lista") precargar();
+    if (estado === "lista") void precargar().then(prepararSinRed);
   }, [estado]);
   if (estado === "inicial") return <Espera />;
   if (!persona) return <Entrada />;

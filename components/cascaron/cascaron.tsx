@@ -35,6 +35,19 @@ export function Cascaron({ children }: { children: ReactNode }) {
     addEventListener("keydown", tecla);
     return () => removeEventListener("keydown", tecla);
   }, []);
+  // El botón «Con señal» la hace de cuenta; si el equipo se queda sin red de verdad, pasa lo mismo.
+  useEffect(() => {
+    const cortada = () => tienda.cortar("red");
+    const vuelve = () => tienda.corte() === "red" && volvio();
+    if (navigator.onLine) vuelve();
+    else cortada();
+    addEventListener("offline", cortada);
+    addEventListener("online", vuelve);
+    return () => {
+      removeEventListener("offline", cortada);
+      removeEventListener("online", vuelve);
+    };
+  }, []);
   // Con un lector de mano, cualquier pantalla abre lo que se escanee: una OC para entregar, un cajón para contar.
   useLector((t) => {
     const h = abrirCodigo(b, t);
@@ -202,13 +215,18 @@ function Barra({ onBuscar }: { onBuscar: () => void }) {
   );
 }
 
+/** Sube lo que esperaba y lo cuenta. */
+function volvio() {
+  const n = tienda.volverSenal();
+  sonar("bien");
+  toast("Volvió la señal", { description: n ? `${n === 1 ? "Subió la carga" : `Subieron las ${n} cargas`} que esperaba${n === 1 ? "" : "n"}. ${n === 1 ? "No entró" : "Ninguna entró"} dos veces.` : "No había nada esperando." });
+}
 function Senal() {
   const { senal, cola } = useDemo();
   const cambiar = () => {
-    const n = tienda.senal(!senal);
-    if (senal) return;
-    sonar("bien");
-    toast("Volvió la señal", { description: n ? `${n === 1 ? "Subió la carga" : `Subieron las ${n} cargas`} que esperaba${n === 1 ? "" : "n"}. ${n === 1 ? "No entró" : "Ninguna entró"} dos veces.` : "No había nada esperando." });
+    if (senal) tienda.cortar("boton");
+    else if (navigator.onLine) volvio();
+    else toast.error("Este equipo sigue sin red", { description: "Cuando vuelva, lo que cargaste sube solo." });
   };
   return (
     <button type="button" role="switch" aria-checked={senal} onClick={cambiar} title={senal ? "Hacer de cuenta que no hay señal" : "Volver a tener señal"} className={cn("flex h-10 shrink-0 items-center gap-2 rounded-lg px-2.5 text-[15px] font-medium transition-colors", senal ? "text-verde hover:bg-verde-claro" : "bg-ambar-claro text-ambar")}>

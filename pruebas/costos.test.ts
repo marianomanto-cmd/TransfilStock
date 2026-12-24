@@ -253,7 +253,7 @@ describe("de dónde sale el costo de una entrega", () => {
       proveedorId: "P2", tipo: "factura", documento: "A 0001-00000077", fechaDocumento: "2026-12-14",
       renglones: [{ texto: "ALLEN M6X40", articuloId: id, segunPapel: 50, cantidad: 50, precio: pesos(300) }],
     }, "2026-12-14T10:00");
-    const entrega = historial(b, id).find((x) => x.m.tipo === "entrega")!.m;
+    const entrega = b.movimientos.por("articuloId", id).find((m) => m.tipo === "entrega")!;
     const compras = comprasDetras(b, entrega);
     expect(compras.map((c) => [c.cantidad, c.precio, c.provisorio])).toEqual([
       [200, pesos(230), true],

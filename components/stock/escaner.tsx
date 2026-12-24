@@ -4,12 +4,12 @@ import { Boton } from "@/components/ui/boton";
 import { Entrada } from "@/components/ui/campos";
 import { Hoja } from "@/components/ui/hoja";
 import { useLector } from "@/lib/estado/lector";
+import { abrirLectorQr } from "@/lib/lector-qr";
 import { sonar } from "@/lib/sonido";
 import { cn } from "@/lib/estilo";
 import { Etiqueta } from "./qr";
 
 const CLAVE = "transfilstock.camara";
-const FORMATOS = ["qr_code", "code_128", "ean_13"] as const;
 type Estado = "apagada" | "pidiendo" | "lista" | "sin permiso" | "no hay";
 
 /** La cámara mirando hasta encontrar una etiqueta. El código se lee en el propio equipo. */
@@ -36,9 +36,7 @@ export function Camara({ alLeer, className }: { alLeer: (texto: string) => void;
         await v.play();
         localStorage.setItem(CLAVE, "1");
         setEstado("lista");
-        const { BarcodeDetector, prepareZXingModule } = await import("barcode-detector/ponyfill");
-        prepareZXingModule({ overrides: { locateFile: (p: string, desde: string) => (p.endsWith(".wasm") ? "/zxing_reader.wasm" : desde + p) } });
-        const lector = new BarcodeDetector({ formats: [...FORMATOS] });
+        const lector = await abrirLectorQr();
         let anterior = "";
         let cuando = 0;
         const mirar = async () => {
