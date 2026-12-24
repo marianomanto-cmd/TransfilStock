@@ -1,0 +1,637 @@
+/** Todo lo que se mira. Ninguna de estas funciones escribe. */
+import { type Base, catalogoDe, r3 } from "./base";
+import { leer as leerCodigo } from "./leer";
+import { CATALOGO, armar, plano } from "@/lib/catalogo";
+import { diasEntre, mes as mesDe, sumarMeses } from "@/lib/fechas";
+import type { Ajuste, Articulo, Destino, Movimiento, NotaPedido, Oc, Recepcion, TipoMovimiento, Vale } from "./tipos";
+
+export const anulado = (m: Movimiento) => !!(m.anuladoPor || m.anulaA);
+const suma = <F>(filas: F[], de: (f: F) => number) => filas.reduce((s, f) => s + de(f), 0);
+
+/* ---------- nombres ---------- */
+
+export function nombreDestino(b: Base, d: Destino | undefined): string {
+  if (!d) return "";
+  if (d.tipo === "oc") return `OC ${d.id}${d.maquina ? `, ${d.maquina}` : ""}`;
+  return (d.tipo === "sector" ? b.sectores.get(d.id)?.nombre : b.personas.get(d.id)?.nombre) ?? d.id;
+}
+export const NOMBRE_TIPO: Record<TipoMovimiento, string> = {
+  inicial: "Inventario inicial",
+  ingreso: "Ingreso",
+  entrega: "Entrega",
+  devolucion: "Devolución",
+  traslado: "Traslado",
+  conteo: "Ajuste por conteo",
+  baja: "Baja",
+  a_proveedor: "Vuelve al proveedor",
+  armado_sale: "Usado en un armado",
+  armado_entra: "Armado propio",
+  anulacion: "Anulación",
+};
+export const papel = (r: Recepcion) =>
+  r.tipo === "factura" ? `Factura ${r.documento}` : r.tipo === "remito" ? `Remito ${r.documento}` : `Interno ${r.documento}`;
+
+export const NOMBRE_LUGAR = { cajon: "cajón", estante: "estante", rack: "rack", jaula: "jaula", piso: "piso" };
+export function nombreUbicacion(b: Base, id: string) {
+  const u = b.ubicaciones.get(id);
+  if (!u) return id;
+  if (u.tipo === "cajon") return `Estantería ${u.estante}, columna ${u.columna}, cajón ${u.nivel}`;
+  return `${u.tipo === "rack" ? "Rack" : u.tipo === "jaula" ? "Jaula" : u.tipo === "piso" ? "Piso" : "Estantería"} ${u.estante}, lugar ${u.columna}`;
+}
+
+/** Qué papel o destino respalda un movimiento. */
+export function respaldo(b: Base, m: Movimiento): string {
+  if (m.renglonId) return papel(b.recepciones.de(b.renglonesRecepcion.de(m.renglonId).recepcionId));
+  if (m.tipo === "traslado") return `De ${m.ubicacionId} a ${m.haciaId}`;
+  if (m.destino) return nombreDestino(b, m.destino);
+  return m.detalle ?? "";
+}
+export function rutaRespaldo(b: Base, m: Movimiento): string | undefined {
+  if (m.renglonId) return `/recepciones/${b.renglonesRecepcion.de(m.renglonId).recepcionId}`;
+  if (m.conteoId) return `/conteos/${m.conteoId}`;
+  if (m.bajaId) return "/conteos?ver=bajas";
+  if (m.valeId) return `/vales/${m.valeId}`;
+  if (m.destino?.tipo === "oc") return `/oc/${m.destino.id}`;
+}
+
+/* ---------- artículo ---------- */
+
+export const activos = (b: Base) => b.articulos.todas().filter((a) => a.estado !== "unido");
+export const reservado = (b: Base, id: string, sinOc?: string) =>
+  r3(suma(b.reservas.por("articuloId", id), (r) => (r.estado === "activa" && r.ocId !== sinOc ? r.cantidad - r.entregada : 0)));
+export const prestado = (b: Base, id: string) => suma(b.prestamos.por("articuloId", id), (p) => (p.devuelto ? 0 : p.cantidad));
+export const disponible = (b: Base, a: Articulo) => r3(a.existencia - reservado(b, a.id) - prestado(b, a.id));
+const ABIERTAS: NotaPedido["estado"][] = ["aprobada", "enviada", "recibida en parte"];
+export const enCamino = (b: Base, id: string) =>
+  r3(suma(b.renglonesNota.por("articuloId", id), (r) => (ABIERTAS.includes(b.notas.de(r.notaId).estado) ? Math.max(0, r.cantidad - r.recibida) : 0)));
+export const valeVivo = (v: Vale) => v.estado !== "entregado" && v.estado !== "anulado";
+export const enVales = (b: Base, id: string) =>
+  r3(suma(b.renglonesVale.por("articuloId", id), (r) => (valeVivo(b.vales.de(r.valeId)) ? Math.max(0, r.cantidad - r.entregada) : 0)));
+
+export function cotizacion(b: Base, fecha: string): number {
+  const m = mesDe(fecha);
+  let r = 1;
+  for (const c of b.cotizaciones.todas()) if (c.id <= m || r === 1) r = c.valor;
+  return r;
+}
+/** El último precio en dólares, por la cotización de hoy. */
+export function reposicion(b: Base, a: Articulo, hoy: string): number | null {
+  if (a.ultimoPrecio == null || !a.ultimaCompra) return a.ultimoPrecio;
+  return (a.ultimoPrecio / cotizacion(b, a.ultimaCompra)) * cotizacion(b, hoy);
+}
+
+export interface Suceso {
+  id: string;
+  fecha: string;
+  grupo: string;
+  m?: Movimiento;
+  ajustes?: Ajuste[];
+  cantidad: number;
+  /** lo que cambió el valor del stock */
+  importe: number;
+  existencia: number;
+  valor: number;
+}
+/** La vida de un artículo, con lo que quedaba después de cada paso. */
+export function historial(b: Base, articuloId: string): Suceso[] {
+  const pasos: { orden: number; m?: Movimiento; a?: Ajuste }[] = [
+    ...b.movimientos.por("articuloId", articuloId).map((m) => ({ orden: m.orden, m })),
+    ...b.ajustes.por("articuloId", articuloId).map((a) => ({ orden: a.orden, a })),
+  ].sort((x, y) => x.orden - y.orden);
+  const r: Suceso[] = [];
+  let existencia = 0;
+  let valor = 0;
+  for (const { m, a } of pasos) {
+    if (m) {
+      const cantidad = m.tipo === "traslado" ? 0 : m.cantidad;
+      existencia = r3(existencia + cantidad);
+      valor += m.valorInicial;
+      r.push({ id: m.id, fecha: m.fecha, grupo: m.grupo, m, cantidad, importe: m.valorInicial, existencia, valor });
+    } else if (a) {
+      valor += a.importe;
+      const previo = r.at(-1);
+      if (previo?.ajustes && previo.grupo === a.grupo) {
+        previo.ajustes.push(a);
+        previo.importe += a.importe;
+        previo.valor = valor;
+      } else r.push({ id: a.id, fecha: a.fecha, grupo: a.grupo, ajustes: [a], cantidad: 0, importe: a.importe, existencia, valor });
+    }
+  }
+  return r;
+}
+
+/** De un grupo de ajustes: cuánto fue al stock y cuánto a cada destino. */
+export function reparto(b: Base, ajustes: Ajuste[]) {
+  const destinos = new Map<string, number>();
+  let stock = 0;
+  for (const a of ajustes) {
+    stock += a.importe;
+    const m = b.movimientos.de(a.movimientoId);
+    if (m.tipo !== "entrega" && m.tipo !== "devolucion") continue;
+    const n = nombreDestino(b, m.destino && { ...m.destino, maquina: undefined });
+    destinos.set(n, (destinos.get(n) ?? 0) - a.importe);
+  }
+  return { stock, destinos: [...destinos].filter(([, v]) => v) };
+}
+
+/* ---------- buscador ---------- */
+
+const SINONIMOS: Record<string, string[]> = {
+  bulon: ["tornillo"],
+  bulones: ["tornillo"],
+  tornillos: ["tornillo"],
+  tornillo: ["bulon"],
+  ruleman: ["rodamiento"],
+  rulemanes: ["rodamiento"],
+  rulman: ["rodamiento"],
+  grower: ["grover", "muelle"],
+  corona: ["engranaje"],
+  pinon: ["engranaje"],
+  prisionero: ["gusanillo"],
+  precintos: ["precinto"],
+  guantes: ["guante"],
+  careta: ["mascara"],
+  tubo: ["cano"],
+  llave: ["valvula"],
+  bornera: ["borne"],
+  termica: ["termomagnetica"],
+  disyuntor: ["diferencial"],
+  plc: ["controlador"],
+  fotocelula: ["fotoelectrico"],
+  aerosol: ["aerosol"],
+};
+/** "Bulón Allen 6x40" → bulon, allen, 6, 40 */
+const palabras = (t: string) =>
+  plano(t)
+    .replace(/(\d)\s*[x×*]\s*(?=\d)/g, "$1 ")
+    .replace(/[^a-z0-9.,/"¼½¾⅜-]+/g, " ")
+    .replace(/(\d),(\d)/g, "$1.$2")
+    .split(/\s+/)
+    .filter((p) => p && p !== "de" && p !== "para" && p !== "con" && p !== "mm");
+
+const textos = new WeakMap<Articulo, { alias: number; texto: string }>();
+function textoDe(b: Base, a: Articulo) {
+  const alias = b.alias.por("articuloId", a.id);
+  let t = textos.get(a);
+  if (!t || t.alias !== alias.length) {
+    const f = CATALOGO.familia(a.familia);
+    const partes = [a.codigo, a.codigo.replace(/-/g, " "), a.descripcion, f?.no ?? "", f?.rubro.nombre ?? "", ...alias.map((x) => x.texto)];
+    t = { alias: alias.length, texto: ` ${palabras(partes.join(" ")).join(" ")} ` };
+    textos.set(a, t);
+  }
+  return t.texto;
+}
+
+export function buscarArticulos(b: Base, consulta: string, lista = activos(b)): Articulo[] {
+  const q = palabras(consulta);
+  if (!q.length) return lista;
+  const entera = plano(consulta).trim();
+  const r: { a: Articulo; p: number }[] = [];
+  for (const a of lista) {
+    const t = textoDe(b, a);
+    let p = 0;
+    let todas = true;
+    for (const w of q) {
+      const formas = [w, ...(SINONIMOS[w] ?? [])];
+      if (formas.some((f) => t.includes(` ${f} `))) p += 3;
+      else if (formas.some((f) => t.includes(` ${f}`) || t.includes(` m${f} `))) p += 2;
+      else if (w.length > 1 && formas.some((f) => t.includes(f))) p += 1;
+      else {
+        todas = false;
+        break;
+      }
+    }
+    if (!todas) continue;
+    const c = plano(a.codigo);
+    if (c === entera) p += 100;
+    else if (c.startsWith(entera)) p += 20;
+    if (b.alias.por("articuloId", a.id).some((x) => plano(x.texto) === entera)) p += 50;
+    if (a.existencia > 0) p += 0.5;
+    r.push({ a, p });
+  }
+  return r.sort((x, y) => y.p - x.p || x.a.codigo.localeCompare(y.a.codigo)).map((x) => x.a);
+}
+
+/**
+ * Con qué artículo se corresponde el renglón de un papel.
+ * Primero lo que ya se aprendió de ese proveedor; si no, lo que más se parece.
+ */
+export function reconocer(b: Base, texto: string, proveedorId?: string): { articulo?: Articulo; seguro: boolean; parecidos: Articulo[] } {
+  const t = plano(texto).trim();
+  const vigente = (id: string) => {
+    const a = b.articulos.get(id);
+    return a?.estado === "unido" ? b.articulos.get(a.unidoA) : a;
+  };
+  const alias = b.alias.todas().filter((x) => plano(x.texto) === t);
+  const propio = alias.find((x) => x.proveedorId === proveedorId) ?? alias[0];
+  if (propio) return { articulo: vigente(propio.articuloId), seguro: propio.proveedorId === proveedorId || alias.length === 1, parecidos: [] };
+  const exacto = b.articulos.por("codigo", texto.trim().toUpperCase())[0];
+  if (exacto) return { articulo: vigente(exacto.id), seguro: true, parecidos: [] };
+  // Sin una coincidencia entera, se aflojan las palabras de a una desde el final.
+  const q = palabras(texto);
+  for (let n = q.length; n >= Math.min(2, q.length); n--) {
+    const r = buscarArticulos(b, q.slice(0, n).join(" "));
+    if (r.length) return { articulo: r.length === 1 && n === q.length ? r[0] : undefined, seguro: false, parecidos: r.slice(0, 5) };
+  }
+  return { seguro: false, parecidos: [] };
+}
+
+export interface Hallazgo {
+  tipo: "articulo" | "oc" | "vale" | "ubicacion" | "serie" | "nota" | "recepcion" | "factura";
+  id: string;
+  titulo: string;
+  detalle: string;
+  ruta: string;
+}
+/** Interpreta un QR de la app, el código que tira un lector o lo que alguien escribió. */
+export function abrirCodigo(b: Base, leido: string): Hallazgo | null {
+  const t = decodeURIComponent(leido.trim()).replace(/^https?:\/\/[^/]+\/q\//i, "").toUpperCase();
+  if (!t) return null;
+  const oc = b.ocs.get(t.replace(/^OC[\s-]?/, ""));
+  if (oc) return { tipo: "oc", id: oc.id, titulo: `OC ${oc.id}`, detalle: oc.trabajo, ruta: `/oc/${oc.id}` };
+  const vale = b.vales.get(t) ?? b.vales.get(`V${t.replace(/^V(ALE)?[\s-]?/, "").padStart(4, "0")}`);
+  if (vale && /^V/.test(t)) return { tipo: "vale", id: vale.id, titulo: `Vale ${vale.numero}`, detalle: nombreDestino(b, vale.destino), ruta: `/vales/${vale.id}` };
+  const u = b.ubicaciones.get(t.replace(/^U-/, ""));
+  if (u) return { tipo: "ubicacion", id: u.id, titulo: u.id, detalle: nombreUbicacion(b, u.id), ruta: `/estantes/${u.estante}?lugar=${u.id}` };
+  const serie = b.series.get(t) ?? b.series.todas().find((s) => s.numero === t && s.estado !== "anulada");
+  if (serie) {
+    const a = b.articulos.de(serie.articuloId);
+    return { tipo: "serie", id: serie.id, titulo: `${a.codigo}, serie ${serie.numero}`, detalle: a.descripcion, ruta: `/articulos/${a.id}?serie=${serie.id}` };
+  }
+  let a: Articulo | undefined = b.articulos.get(t) ?? b.articulos.por("codigo", t)[0];
+  if (!a) {
+    const alias = b.alias.todas().find((x) => plano(x.texto) === plano(leido.trim()));
+    a = b.articulos.get(alias?.articuloId);
+  }
+  // Un código escrito a la vieja usanza se entiende igual: TOAC-M6-40.
+  if (!a) {
+    const c = leerCodigo(catalogoDe(b), t);
+    if (c) a = b.articulos.por("codigo", armar(c.familia, c.valores).codigo)[0];
+  }
+  while (a?.estado === "unido") a = b.articulos.get(a.unidoA);
+  return a ? { tipo: "articulo", id: a.id, titulo: a.codigo, detalle: a.descripcion, ruta: `/articulos/${a.id}` } : null;
+}
+
+export function buscarTodo(b: Base, consulta: string): Hallazgo[] {
+  const q = plano(consulta).trim();
+  if (!q) return [];
+  const r: Hallazgo[] = [];
+  const directo = abrirCodigo(b, consulta);
+  if (directo) r.push(directo);
+  for (const o of b.ocs.todas())
+    if (plano(`oc ${o.id} ${o.trabajo} ${o.cliente}`).includes(q)) r.push({ tipo: "oc", id: o.id, titulo: `OC ${o.id}`, detalle: `${o.trabajo}, ${o.cliente}`, ruta: `/oc/${o.id}` });
+  for (const v of b.vales.todas())
+    if (valeVivo(v) && plano(`vale ${v.numero}`).includes(q)) r.push({ tipo: "vale", id: v.id, titulo: `Vale ${v.numero}`, detalle: nombreDestino(b, v.destino), ruta: `/vales/${v.id}` });
+  for (const n of b.notas.todas())
+    if (plano(`np n.p. ${n.numero}`).includes(q)) r.push({ tipo: "nota", id: n.id, titulo: `N.P. ${n.numero}`, detalle: b.proveedores.de(n.proveedorId).nombre, ruta: `/notas/${n.id}` });
+  for (const x of b.recepciones.todas())
+    if (x.documento.includes(q) || plano(b.proveedores.de(x.proveedorId).nombre).includes(q)) r.push({ tipo: "recepcion", id: x.id, titulo: papel(x), detalle: b.proveedores.de(x.proveedorId).nombre, ruta: `/recepciones/${x.id}` });
+  const vistos = new Set(r.map((x) => x.tipo + x.id));
+  const arts = buscarArticulos(b, consulta)
+    .filter((a) => !vistos.has(`articulo${a.id}`))
+    .slice(0, 12)
+    .map((a): Hallazgo => ({ tipo: "articulo", id: a.id, titulo: a.codigo, detalle: a.descripcion, ruta: `/articulos/${a.id}` }));
+  const otros = r.filter((x) => x.tipo !== "recepcion").slice(0, 6);
+  return [...otros, ...arts, ...r.filter((x) => x.tipo === "recepcion").slice(-4).reverse()].slice(0, 18);
+}
+
+/* ---------- OC ---------- */
+
+export interface ConsumoOc {
+  articulo: Articulo;
+  cantidad: number;
+  importe: number;
+  deInicial: number;
+  provisorio: boolean;
+}
+export function consumoOc(b: Base, ocId: string, maquina?: string): ConsumoOc[] {
+  const r = new Map<string, ConsumoOc>();
+  for (const m of b.movimientos.todas()) {
+    if (m.destino?.tipo !== "oc" || m.destino.id !== ocId || anulado(m)) continue;
+    if (maquina && m.destino.maquina !== maquina) continue;
+    const x = r.get(m.articuloId) ?? { articulo: b.articulos.de(m.articuloId), cantidad: 0, importe: 0, deInicial: 0, provisorio: false };
+    x.cantidad = r3(x.cantidad - m.cantidad);
+    x.importe -= m.valor;
+    x.deInicial += m.cantidad < 0 ? m.deInicial : -m.deInicial;
+    x.provisorio ||= m.provisorio;
+    r.set(m.articuloId, x);
+  }
+  return [...r.values()].sort((x, y) => y.importe - x.importe);
+}
+
+export const PARTES = {
+  materiales: "Materiales de pañol",
+  manoObra: "Mano de obra",
+  chapa: "Chapa",
+  directas: "Compras directas",
+  terceros: "Terceros",
+} as const;
+export type Parte = keyof typeof PARTES;
+export interface RenglonCosto {
+  detalle: string;
+  respaldo: string;
+  fecha: string;
+  importe: number;
+  ruta?: string;
+}
+
+/** Cada parte del costo, abierta hasta el papel o el movimiento que la originó. */
+export function costoOc(b: Base, ocId: string) {
+  const oc = b.ocs.de(ocId);
+  const consumo = consumoOc(b, ocId);
+  const partes: Record<Exclude<Parte, "materiales">, RenglonCosto[]> = { manoObra: [], chapa: [], directas: [], terceros: [] };
+  for (const x of oc.externos) partes[x.parte].push(x);
+  for (const x of b.consumosChapa.por("ocId", ocId))
+    partes.chapa.push({ detalle: `${x.planchas} ${x.planchas === 1 ? "plancha" : "planchas"} de ${x.material} ${String(x.espesor).replace(".", ",")} mm`, respaldo: x.opi, fecha: x.fecha, importe: x.importe });
+  for (const r of b.renglonesFactura.todas()) {
+    if (r.ocId !== ocId || (r.tratamiento !== "directo" && r.tratamiento !== "servicio")) continue;
+    const f = b.facturas.de(r.facturaId);
+    partes[r.tratamiento === "directo" ? "directas" : "terceros"].push({
+      detalle: r.texto,
+      respaldo: `Factura ${f.numero}`,
+      fecha: f.fecha,
+      importe: Math.round(r.cantidad * r.precio),
+      ruta: `/cruce/${f.id}`,
+    });
+  }
+  const materiales = suma(consumo, (x) => x.importe);
+  const totales: Record<Parte, number> = {
+    materiales,
+    manoObra: suma(partes.manoObra, (x) => x.importe),
+    chapa: suma(partes.chapa, (x) => x.importe),
+    directas: suma(partes.directas, (x) => x.importe),
+    terceros: suma(partes.terceros, (x) => x.importe),
+  };
+  return {
+    oc,
+    consumo,
+    partes,
+    totales,
+    total: suma(Object.values(totales), (x) => x),
+    provisorio: suma(consumo, (x) => (x.provisorio ? x.importe : 0)),
+    deInicial: suma(consumo, (x) => x.deInicial),
+  };
+}
+
+export interface ContraLista {
+  articulo: Articulo;
+  previsto: number;
+  entregado: number;
+  reservado: number;
+  /** lo que falta entregar y no está en el pañol */
+  sinStock: number;
+}
+export function contraLista(b: Base, ocId: string): ContraLista[] {
+  const lista = b.listas.get(`LM${ocId}`)?.renglones ?? [];
+  const entregado = new Map(consumoOc(b, ocId).map((x) => [x.articulo.id, x.cantidad]));
+  const ids = new Set([...lista.map((r) => r.articuloId), ...entregado.keys()]);
+  return [...ids].map((id) => {
+    const articulo = b.articulos.de(id);
+    const previsto = lista.find((r) => r.articuloId === id)?.cantidad ?? 0;
+    const e = entregado.get(id) ?? 0;
+    const propio = r3(suma(b.reservas.por("articuloId", id), (r) => (r.estado === "activa" && r.ocId === ocId ? r.cantidad - r.entregada : 0)));
+    const libre = Math.max(0, r3(articulo.existencia - reservado(b, id, ocId) - prestado(b, id)));
+    return { articulo, previsto, entregado: e, reservado: propio, sinStock: Math.max(0, r3(previsto - e - libre)) };
+  });
+}
+
+/** Las unidades con número de serie que quedaron puestas en una OC. */
+export const seriesDeOc = (b: Base, ocId: string) =>
+  b.series.todas().filter((s) => s.estado === "entregada" && s.destino?.tipo === "oc" && s.destino.id === ocId);
+
+/* ---------- reposición ---------- */
+
+export interface AReponer {
+  articulo: Articulo;
+  existencia: number;
+  reservado: number;
+  enVales: number;
+  enCamino: number;
+  /** cómo quedaría si llega lo pedido y se entrega lo comprometido */
+  proyectado: number;
+  sugerido: number;
+  motivo: string;
+  urgente: boolean;
+}
+export function aReponer(b: Base): AReponer[] {
+  const r: AReponer[] = [];
+  for (const a of activos(b)) {
+    if (a.control === "p" && !a.minimo) continue;
+    const res = reservado(b, a.id);
+    const vales = enVales(b, a.id);
+    const camino = enCamino(b, a.id);
+    // Lo pedido en un vale suele estar reservado para esa misma OC: se cuenta una sola vez.
+    const comprometido = Math.max(res, vales);
+    const proyectado = r3(a.existencia - comprometido + camino);
+    if (proyectado >= a.minimo) continue;
+    const falta = r3(a.minimo - proyectado);
+    const bulto = a.presentacion?.contenido ?? 1;
+    const sugerido = r3(Math.ceil(Math.max(a.pedir, falta) / bulto) * bulto);
+    const urgente = a.existencia - comprometido < 0;
+    r.push({
+      articulo: a,
+      existencia: a.existencia,
+      reservado: res,
+      enVales: vales,
+      enCamino: camino,
+      proyectado,
+      sugerido,
+      motivo: urgente ? (vales > a.existencia ? "Lo espera un vale" : a.existencia < 0 ? "Saldo en rojo" : "Lo espera una OC") : a.existencia === 0 ? "Sin existencia" : "Bajo el mínimo",
+      urgente,
+    });
+  }
+  return r.sort((x, y) => Number(y.urgente) - Number(x.urgente) || x.proyectado / (x.articulo.minimo || 1) - y.proyectado / (y.articulo.minimo || 1));
+}
+
+/** Vales con algo que hoy no se puede entregar. */
+export function valesSinStock(b: Base) {
+  return b.vales
+    .todas()
+    .filter(valeVivo)
+    .map((v) => ({
+      vale: v,
+      faltan: b.renglonesVale.por("valeId", v.id).filter((r) => r.cantidad - r.entregada > Math.max(0, b.articulos.de(r.articuloId).existencia)),
+    }))
+    .filter((x) => x.faltan.length);
+}
+
+/* ---------- comprobantes ---------- */
+
+export const sinFactura = (b: Base) => b.recepciones.todas().filter((r) => r.tipo !== "interno" && (r.estado === "confirmada" || r.estado === "facturada en parte"));
+export const sinPapel = (b: Base) => b.recepciones.todas().filter((r) => r.tipo === "interno" && r.estado !== "anulada");
+export const facturadoSinRecibir = (b: Base) => b.renglonesFactura.todas().filter((r) => r.estado === "sin recibir");
+export const conDiferencias = (b: Base) => b.facturas.todas().filter((f) => f.estado === "con diferencias");
+
+/** Lo pedido, lo recibido y lo facturado de un renglón, uno al lado del otro. */
+export function tresVias(b: Base, facturaId: string) {
+  const f = b.facturas.de(facturaId);
+  return b.renglonesFactura.por("facturaId", facturaId).map((rf) => {
+    const cruces = b.cruces.por("renglonFacturaId", rf.id).filter((x) => !x.anulado);
+    const unidos = cruces.map((x) => b.renglonesRecepcion.de(x.renglonRecepcionId));
+    const esperando = rf.articuloId
+      ? b.renglonesRecepcion.por("articuloId", rf.articuloId).filter((rr) => {
+          const rec = b.recepciones.de(rr.recepcionId);
+          return rec.proveedorId === f.proveedorId && rec.estado !== "anulada" && r3(rr.cantidad - rr.devuelto - rr.facturado) > 0 && !unidos.includes(rr);
+        })
+      : [];
+    const recibidos = [...unidos, ...(rf.estado === "diferencia" ? esperando : [])];
+    const nota = recibidos.map((rr) => b.renglonesNota.get(rr.renglonNotaId)).find(Boolean);
+    const recibido = rf.estado === "diferencia" ? Math.min(rf.cantidad, r3(suma(cruces, (x) => x.cantidad) + suma(esperando, (rr) => rr.cantidad - rr.devuelto - rr.facturado))) : r3(suma(cruces, (x) => x.cantidad));
+    const precioPedido = nota?.precio ?? recibidos.find((rr) => rr.origenPrecio === "nota")?.precioProvisorio;
+    return { rf, articulo: b.articulos.get(rf.articuloId), nota, recepciones: [...new Set(recibidos.map((rr) => rr.recepcionId))].map((id) => b.recepciones.de(id)), pedido: nota?.cantidad, recibido, precioPedido };
+  });
+}
+
+/* ---------- valuación ---------- */
+
+export type Clase = "inicial" | "compras" | "consumos" | "ajustes";
+const CLASE: Record<TipoMovimiento, Clase> = {
+  inicial: "inicial",
+  ingreso: "compras",
+  a_proveedor: "compras",
+  entrega: "consumos",
+  devolucion: "consumos",
+  traslado: "ajustes",
+  conteo: "ajustes",
+  baja: "ajustes",
+  armado_sale: "ajustes",
+  armado_entra: "ajustes",
+  anulacion: "ajustes",
+};
+export interface Asiento {
+  fecha: string;
+  articuloId: string;
+  rubro: string;
+  clase: Clase;
+  importe: number;
+}
+/** Todo lo que cambió el valor del stock, con la fecha en que se supo. */
+export function asientos(b: Base): Asiento[] {
+  const rubro = (id: string) => b.articulos.de(id).rubro || "sin-clasificar";
+  const clase = (m: Movimiento) => CLASE[(m.anulaA ? b.movimientos.de(m.anulaA) : m).tipo];
+  const r: Asiento[] = [];
+  for (const m of b.movimientos.todas()) if (m.valorInicial) r.push({ fecha: m.fecha, articuloId: m.articuloId, rubro: rubro(m.articuloId), clase: clase(m), importe: m.valorInicial });
+  for (const a of b.ajustes.todas()) r.push({ fecha: a.fecha, articuloId: a.articuloId, rubro: rubro(a.articuloId), clase: clase(b.movimientos.de(a.movimientoId)), importe: a.importe });
+  return r;
+}
+
+export interface LineaDelMes {
+  rubro: string;
+  inicial: number;
+  compras: number;
+  consumos: number;
+  ajustes: number;
+  final: number;
+}
+/** existencia inicial + compras − consumos ± ajustes = existencia final */
+export function equacion(b: Base, mes: string) {
+  const lineas = new Map<string, LineaDelMes>();
+  const linea = (rubro: string) => {
+    let l = lineas.get(rubro);
+    if (!l) lineas.set(rubro, (l = { rubro, inicial: 0, compras: 0, consumos: 0, ajustes: 0, final: 0 }));
+    return l;
+  };
+  const libro = asientos(b);
+  for (const a of libro) {
+    const m = mesDe(a.fecha);
+    if (m > mes) continue;
+    const l = linea(a.rubro);
+    if (m < mes || a.clase === "inicial") l.inicial += a.importe;
+    else if (a.clase === "consumos") l.consumos -= a.importe;
+    else l[a.clase] += a.importe;
+    l.final += a.importe;
+  }
+  const rubros = [...lineas.values()].sort((x, y) => y.final - x.final);
+  const total = rubros.reduce(
+    (t, l) => ({
+      rubro: "",
+      inicial: t.inicial + l.inicial,
+      compras: t.compras + l.compras,
+      consumos: t.consumos + l.consumos,
+      ajustes: t.ajustes + l.ajustes,
+      final: t.final + l.final,
+    }),
+    { rubro: "", inicial: 0, compras: 0, consumos: 0, ajustes: 0, final: 0 },
+  );
+  // Control: el libro entero tiene que dar lo mismo que el valor de cada artículo.
+  const porArticulo = new Map<string, number>();
+  for (const a of libro) porArticulo.set(a.articuloId, (porArticulo.get(a.articuloId) ?? 0) + a.importe);
+  const diferencia = suma(b.articulos.todas(), (a) => Math.abs(a.valor - (porArticulo.get(a.id) ?? 0)));
+  return { rubros, total, diferencia };
+}
+
+export function valorPorRubro(b: Base, hoy: string) {
+  const r = new Map<string, { rubro: string; articulos: number; valor: number; provisorio: number; deInicial: number; reposicion: number }>();
+  for (const a of activos(b)) {
+    if (!a.existencia && !a.valor) continue;
+    const k = a.rubro || "sin-clasificar";
+    const x = r.get(k) ?? { rubro: k, articulos: 0, valor: 0, provisorio: 0, deInicial: 0, reposicion: 0 };
+    x.articulos++;
+    x.valor += a.valor;
+    x.provisorio += a.provisorio;
+    x.deInicial += a.deInicial;
+    x.reposicion += Math.round((reposicion(b, a, hoy) ?? 0) * a.existencia);
+    r.set(k, x);
+  }
+  return [...r.values()].sort((x, y) => y.valor - x.valor);
+}
+
+/** Valor del stock al final de cada fecha pedida, por grupo. */
+export function evolucion(b: Base, fechas: string[]) {
+  const grupo = new Map(b.articulos.todas().map((a) => [a.id, a.grupo]));
+  const libro = asientos(b).sort((x, y) => x.fecha.localeCompare(y.fecha));
+  let i = 0;
+  let D = 0;
+  let I = 0;
+  return fechas.map((fecha) => {
+    for (; i < libro.length && libro[i].fecha.slice(0, 10) <= fecha; i++)
+      if (grupo.get(libro[i].articuloId) === "D") D += libro[i].importe;
+      else I += libro[i].importe;
+    return { fecha, D, I };
+  });
+}
+
+export function mesesConDatos(b: Base, hoy: string) {
+  const primero = b.movimientos.todas()[0]?.fecha;
+  const r: string[] = [];
+  for (let m = mesDe(primero ?? hoy); m <= mesDe(hoy); m = sumarMeses(m, 1)) r.push(m);
+  return r;
+}
+export function mesParaCerrar(b: Base, hoy: string): string | undefined {
+  const m = mesesConDatos(b, hoy).find((x) => !b.cierres.get(x));
+  return m && m < mesDe(hoy) ? m : undefined;
+}
+/** Lo que conviene resolver antes de cerrar. No lo impide: lo que llegue después entra como ajuste. */
+export function avisosDeCierre(b: Base, mes: string) {
+  const delMes = (f: string) => mesDe(f) <= mes;
+  return {
+    sinFactura: sinFactura(b).filter((r) => delMes(r.fecha)),
+    sinPapel: sinPapel(b).filter((r) => delMes(r.fecha)),
+    diferencias: conDiferencias(b).filter((f) => delMes(f.fecha)),
+    enRojo: activos(b).filter((a) => a.existencia < 0),
+    conteos: b.conteos.todas().filter((k) => k.estado !== "aprobado" && delMes(k.fecha)),
+  };
+}
+
+/* ---------- control ---------- */
+
+export const enRojo = (b: Base) => activos(b).filter((a) => a.existencia < 0);
+export const lotesPorVencer = (b: Base, hoy: string, dias = 45) =>
+  b.lotes
+    .todas()
+    .filter((l) => l.saldo > 0 && diasEntre(hoy, l.vence) <= dias)
+    .sort((x, y) => x.vence.localeCompare(y.vence));
+export const prestamosVencidos = (b: Base, hoy: string) => b.prestamos.todas().filter((p) => !p.devuelto && p.vence < hoy.slice(0, 10));
+export const ocsAbiertas = (b: Base): Oc[] => b.ocs.todas().filter((o) => o.estado === "abierta");
+
+/** Qué parte de lo contado coincidió con el sistema, conteo por conteo. */
+export function exactitud(b: Base) {
+  return b.conteos
+    .todas()
+    .filter((k) => k.contadoEl)
+    .map((k) => {
+      const rs = b.renglonesConteo.por("conteoId", k.id).filter((r) => r.contado != null);
+      return { conteo: k, contados: rs.length, bien: rs.filter((r) => r.contado === r.sistema).length };
+    })
+    .sort((x, y) => x.conteo.contadoEl!.localeCompare(y.conteo.contadoEl!));
+}
