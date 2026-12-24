@@ -43,3 +43,5 @@ pnpm dev
 ```
 
 `pnpm test` corre las pruebas, `pnpm tipos` revisa los tipos y `pnpm lint` el estilo del código. En Vercel, la versión nueva se publica solo si las pruebas pasan.
+
+El lector de códigos QR es [ZXing-C++](https://github.com/zxing-cpp/zxing-cpp) (Apache 2.0), compilado por [zxing-wasm](https://github.com/Sec-ant/zxing-wasm) (MIT).
