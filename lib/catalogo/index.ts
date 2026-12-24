@@ -123,6 +123,7 @@ export function armar(f: Familia, valores: Valor[] = valoresIniciales(f)): Armad
       if (v) {
         adelante = `${v}-`;
         const o = opciones(s).find((q) => q[0] === v);
+        if (!o) falta ??= s.l;
         tramos.unshift({ texto: String(v), dato: s.l, valor: o?.[1] ?? String(v) });
       }
       return;
@@ -134,7 +135,9 @@ export function armar(f: Familia, valores: Valor[] = valoresIniciales(f)): Armad
     let d = "";
     if (s.o) {
       const lista = opciones(s);
-      const o = lista.find((q) => q[0] === v) ?? lista[0];
+      const elegida = lista.find((q) => q[0] === v);
+      if (!elegida) falta ??= s.l;
+      const o = elegida ?? lista[0];
       c = o[0];
       d = s.mu && !c ? "" : (s.a ?? "") + o[1];
     } else if (s.t) {

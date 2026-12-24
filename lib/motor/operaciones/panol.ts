@@ -21,6 +21,7 @@ export const cargarInicial = operacion(
       lotes?: { numero: string; vence: string; cantidad: number }[];
     },
   ) => {
+    c.exigir("ingresos", "O");
     const art = c.articulo(a.articuloId);
     const ubicacionId = a.ubicacionId ?? art.ubicacionId;
     const base = { tipo: "inicial" as const, articuloId: art.id, ubicacionId, detalle: "Inventario del primer día" };
@@ -36,6 +37,8 @@ export const cargarInicial = operacion(
           valorInicial: Math.round(a.precio * l.cantidad),
         });
     else c.mover({ ...base, cantidad: a.cantidad, valorInicial: Math.round(a.precio * a.cantidad) });
+    c.costear();
+    return { articuloId: art.id };
   },
 );
 

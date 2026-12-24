@@ -1,0 +1,92 @@
+import { describe, expect, test } from "vitest";
+import { type Args, type Nombre, ejecutar } from "@/lib/motor";
+import { ROLES, puede } from "@/lib/motor/permisos";
+import { articulo, baseDePrueba, hacer, pesos } from "./base";
+
+/** Cada operación con quiénes la pueden hacer, según la tabla de la propuesta. */
+function preparar() {
+  const b = baseDePrueba();
+  const id = articulo(b, "TUH", ["", "M08", ""]);
+  hacer(b, "panol", "cargarInicial", { articuloId: id, cantidad: 100, precio: pesos(10) }, "2026-12-01T09:00");
+  const oc = { tipo: "oc" as const, id: "1042" };
+  const { recepcionId } = hacer(b, "panol", "recibir", { proveedorId: "P1", tipo: "remito", documento: "R1", fechaDocumento: "2026-12-02", renglones: [{ texto: "tuerca", articuloId: id, segunPapel: 10, cantidad: 10 }] }, "2026-12-02T09:00");
+  const { conteoId } = hacer(b, "panol", "abrirConteo", { motivo: "x", renglones: [{ articuloId: id, ubicacionId: "A-01-1" }] });
+  hacer(b, "panol", "cargarConteo", { conteoId, contado: { [b.renglonesConteo.por("conteoId", conteoId)[0].id]: 90 } });
+  const { bajaId } = hacer(b, "panol", "pedirBaja", { articuloId: id, cantidad: 1, motivo: "Rotura", detalle: "", conFoto: false });
+  const { notaId } = hacer(b, "ingenieria", "crearNota", { proveedorId: "P1", renglones: [{ articuloId: id, cantidad: 5, precio: pesos(10) }] });
+  hacer(b, "compras", "avanzarNota", { notaId, a: "para aprobar" });
+  return { b, id, oc, recepcionId, conteoId, bajaId, notaId };
+}
+type Caso = [quienes: string, nombre: Nombre, args: (p: ReturnType<typeof preparar>) => unknown];
+const casos: Caso[] = [
+  ["panol compras administracion", "recibir", ({ id }) => ({ proveedorId: "P1", tipo: "remito", documento: "R2", fechaDocumento: "2026-12-10", renglones: [{ texto: "x", articuloId: id, segunPapel: 1, cantidad: 1 }] })],
+  ["panol administracion", "entregar", ({ id, oc }) => ({ destino: oc, personaId: "taller", renglones: [{ articuloId: id, cantidad: 1 }] })],
+  ["panol taller ingenieria administracion", "pedirVale", ({ id, oc }) => ({ destino: oc, personaId: "taller", sector: "armado", para: "hoy", renglones: [{ articuloId: id, cantidad: 1 }] })],
+  ["panol administracion", "abrirConteo", ({ id }) => ({ motivo: "x", renglones: [{ articuloId: id, ubicacionId: "A-01-1" }] })],
+  ["administracion", "resolverConteo", ({ conteoId }) => ({ conteoId, decisiones: {} })],
+  ["administracion", "resolverBaja", ({ bajaId }) => ({ bajaId, aprobar: true })],
+  ["panol ingenieria compras administracion", "crearArticulo", () => ({ familia: "TOAC", valores: ["", "M06", 40, ""], ubicacionId: "A-01-1" })],
+  ["panol ingenieria compras administracion direccion", "solicitar", () => ({ tipo: "familia", detalle: "", familia: { id: "ZZZ", nombre: "Pieza de prueba", rubroId: "bul", unidad: "u", control: "q", tramos: [{ l: "Largo", p: 3, u: "mm", x: 10 }] } })],
+  ["ingenieria", "cargarLista", ({ id }) => ({ ocId: "1042", renglones: [{ articuloId: id, cantidad: 4 }] })],
+  ["panol ingenieria compras administracion direccion", "crearNota", ({ id }) => ({ proveedorId: "P1", renglones: [{ articuloId: id, cantidad: 1, precio: 100 }] })],
+  ["administracion direccion", "avanzarNota", ({ notaId }) => ({ notaId, a: "aprobada" })],
+  ["compras administracion", "cargarFactura", ({ id }) => ({ proveedorId: "P1", numero: "F1", fecha: "2026-12-10", moneda: "ARS", cotizacion: 1, renglones: [{ texto: "x", articuloId: id, cantidad: 1, precio: 100, tratamiento: "stock" }] })],
+  ["administracion", "cerrarMes", () => ({ mes: "2026-12" })],
+  ["direccion", "cambiarPermiso", () => ({ rol: "panol", funcion: "precios", nivel: "V" })],
+];
+
+describe("cada rol hace lo suyo", () => {
+  for (const [quienes, nombre, args] of casos)
+    test(nombre, () => {
+      const pueden: string[] = [];
+      for (const r of ROLES) {
+        const p = preparar();
+        const antes = p.b.version;
+        try {
+          ejecutar(p.b, nombre, args(p) as Args<typeof nombre>, { id: "prueba", usuarioId: r.id, fecha: "2027-01-10T10:00" });
+          pueden.push(r.id);
+        } catch (e) {
+          expect((e as Error).message).toMatch(/no tiene permiso/);
+          expect(p.b.version).toBe(antes);
+        }
+      }
+      expect(pueden.join(" ")).toBe(quienes);
+    });
+});
+
+test("pañol, taller e ingeniería no ven precios; el costo de una OC lo ven dos roles", () => {
+  const b = baseDePrueba();
+  expect(ROLES.filter((r) => puede(b, r.id, "precios")).map((r) => r.id)).toEqual(["compras", "administracion", "direccion"]);
+  expect(ROLES.filter((r) => puede(b, r.id, "costo")).map((r) => r.id)).toEqual(["administracion", "direccion"]);
+});
+
+test("nadie aprueba lo que cargó", () => {
+  const b = baseDePrueba();
+  const id = articulo(b, "TUH", ["", "M08", ""]);
+  hacer(b, "panol", "cargarInicial", { articuloId: id, cantidad: 100, precio: pesos(10) }, "2026-12-01T09:00");
+  const { conteoId } = hacer(b, "administracion", "abrirConteo", { motivo: "x", renglones: [{ articuloId: id, ubicacionId: "A-01-1" }] });
+  hacer(b, "administracion", "cargarConteo", { conteoId, contado: { [b.renglonesConteo.por("conteoId", conteoId)[0].id]: 90 } });
+  expect(() => hacer(b, "administracion", "resolverConteo", { conteoId, decisiones: {} })).toThrow(/no aprueba su propio conteo/);
+  const { bajaId } = hacer(b, "administracion", "pedirBaja", { articuloId: id, cantidad: 1, motivo: "Rotura", detalle: "", conFoto: false });
+  expect(() => hacer(b, "administracion", "resolverBaja", { bajaId, aprobar: true })).toThrow(/no aprueba la suya/);
+  const { notaId } = hacer(b, "administracion", "crearNota", { proveedorId: "P1", renglones: [{ articuloId: id, cantidad: 1, precio: 100 }] });
+  hacer(b, "administracion", "avanzarNota", { notaId, a: "para aprobar" });
+  expect(() => hacer(b, "administracion", "avanzarNota", { notaId, a: "aprobada" })).toThrow(/no aprueba la suya/);
+  hacer(b, "direccion", "avanzarNota", { notaId, a: "aprobada" });
+});
+
+test("una carga la anula quien la hizo, en el día; después, Administración", () => {
+  const b = baseDePrueba();
+  b.personas.agregar({ id: "panol2", nombre: "Otra persona", rol: "panol", sector: "Pañol", usuario: true });
+  const id = articulo(b, "TUH", ["", "M08", ""]);
+  hacer(b, "panol", "cargarInicial", { articuloId: id, cantidad: 100, precio: pesos(10) }, "2026-12-01T09:00");
+  const entregar = (op: string) => hacer(b, "panol", "entregar", { destino: { tipo: "oc", id: "1042" }, personaId: "taller", renglones: [{ articuloId: id, cantidad: 10 }] }, "2026-12-10T09:00", op);
+  entregar("e1");
+  entregar("e2");
+  expect(() => hacer(b, "panol2", "anular", { grupo: "e1", motivo: "x" }, "2026-12-10T10:00")).toThrow(/quien lo cargó/);
+  expect(() => hacer(b, "panol", "anular", { grupo: "e1", motivo: "x" }, "2026-12-11T10:00")).toThrow(/quien lo cargó/);
+  hacer(b, "panol", "anular", { grupo: "e1", motivo: "x" }, "2026-12-10T10:00");
+  hacer(b, "administracion", "anular", { grupo: "e2", motivo: "x" }, "2026-12-15T10:00");
+  expect(b.articulos.de(id)).toMatchObject({ existencia: 100, valor: pesos(1_000) });
+  expect(() => hacer(b, "administracion", "anular", { grupo: "e2", motivo: "x" })).toThrow(/ya está anulado/);
+});

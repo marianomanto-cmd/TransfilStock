@@ -63,10 +63,10 @@ describe("secuencias al azar", () => {
     const comunes = [
       articulo(b, "TOAC", ["", "M06", 40, ""], "A-01-1"),
       articulo(b, "TUH", ["", "M08", ""], "A-01-2"),
-      articulo(b, "CAB-UNI", [2.5, "NEG"], "A-01-3"),
+      articulo(b, "CAB-UNI", ["0250", "NEG"], "A-01-3"),
     ];
-    const serie = articulo(b, "NMRV", [50, "", 30, "71B14"], "A-01-1");
-    const lote = articulo(b, "PIN-EPO", ["RAL7035", 4], "A-01-2");
+    const serie = articulo(b, "NMRV", ["", "050", "I0030", "071B14"], "A-01-1");
+    const lote = articulo(b, "PIN-EPO", ["RAL7035", "004L"], "A-01-2");
     const armado = articulo(b, "STD-SOP", [200, 120], "A-01-3");
     const todos = [...comunes, serie, lote, armado];
     let minuto = 0;

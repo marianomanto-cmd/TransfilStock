@@ -142,7 +142,7 @@ describe("el ejemplo de la propuesta", () => {
 describe("casos que no salen derecho", () => {
   test("se entrega sin existencia, queda en rojo y se corrige con la próxima entrada", () => {
     const b = baseDePrueba();
-    const id = articulo(b, "ARG", ["", 10, ""]);
+    const id = articulo(b, "ARG", ["", "10", ""]);
     hacer(b, "panol", "cargarInicial", { articuloId: id, cantidad: 10, precio: pesos(50) }, "2026-12-01T09:00");
     const r = entregar(b, id, 22, "2026-12-02T09:00");
     expect(r.enRojo).toEqual([{ articuloId: id, saldo: -12 }]);
@@ -175,7 +175,7 @@ describe("casos que no salen derecho", () => {
 
   test("lo que lleva número de serie conserva el costo de su factura", () => {
     const b = baseDePrueba();
-    const id = articulo(b, "NMRV", [50, "", 30, "71B14"]);
+    const id = articulo(b, "NMRV", ["", "050", "I0030", "071B14"]);
     const uno = (doc: string, serie: string, precio: number, dia: string) =>
       hacer(b, "panol", "recibir", {
         proveedorId: "P2", tipo: "factura", documento: doc, fechaDocumento: dia,
