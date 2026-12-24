@@ -61,7 +61,7 @@ function Resultados({ onCerrar }: { onCerrar: () => void }) {
           aria-activedescendant={lista[en] ? `hallazgo-${en}` : undefined}
           aria-label="Buscar en todo"
           placeholder="Artículo, OC, vale, remito, lugar o número de serie"
-          className="h-14 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-[#8b837c]"
+          className="h-14 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-tenue"
         />
         <button type="button" onClick={onCerrar} className="h-9 shrink-0 rounded-md px-2 text-sm text-piedra hover:text-tinta">
           Cerrar

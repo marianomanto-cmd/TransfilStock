@@ -1,11 +1,11 @@
 import { Check, ChevronDown, Minus, Plus, Search, X } from "lucide-react";
-import { type InputHTMLAttributes, type ReactNode, type Ref, type SelectHTMLAttributes, type TextareaHTMLAttributes, useId, useState } from "react";
+import { type InputHTMLAttributes, type KeyboardEvent, type ReactNode, type Ref, type SelectHTMLAttributes, type TextareaHTMLAttributes, useId, useState } from "react";
 import { cn } from "@/lib/estilo";
 import { conDecimales } from "@/lib/catalogo";
 import { leerNumero, numero } from "@/lib/formato";
 import type { Presentacion } from "@/lib/motor/tipos";
 
-const caja = "w-full rounded-lg border border-linea-fuerte bg-hoja text-base text-tinta placeholder:text-[#8b837c] hover:border-[#b3aca6] focus:border-tinta focus:outline-none disabled:bg-fondo disabled:text-piedra";
+const caja = "w-full rounded-lg border border-linea-fuerte bg-hoja text-base text-tinta placeholder:text-tenue hover:border-[#b3aca6] focus:border-tinta focus:ring-1 focus:ring-tinta focus:outline-none disabled:bg-fondo disabled:text-piedra";
 
 export function Campo({ nombre, ayuda, error, children, className }: { nombre: ReactNode; ayuda?: ReactNode; error?: ReactNode; children: (id: string) => ReactNode; className?: string }) {
   const id = useId();
@@ -88,16 +88,26 @@ export function Casilla({ marcada, onCambio, children, className, ...p }: { marc
   );
 }
 
-/** Elegir una entre pocas. */
+const FLECHAS: Record<string, number> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
+/** Elegir una entre pocas. Con el teclado se entra al grupo con Tab y se cambia con las flechas. */
 export function Opciones<V extends string>({ valor, onCambio, opciones, nombre, className }: { valor: V | undefined; onCambio: (v: V) => void; opciones: { id: V; nombre: ReactNode; detalle?: ReactNode }[]; nombre: string; className?: string }) {
+  const elegida = opciones.findIndex((o) => o.id === valor);
+  const tecla = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (!(e.key in FLECHAS)) return;
+    e.preventDefault();
+    const i = (Math.max(elegida, FLECHAS[e.key] < 0 ? 0 : -1) + FLECHAS[e.key] + opciones.length) % opciones.length;
+    onCambio(opciones[i].id);
+    (e.currentTarget.children[i] as HTMLElement).focus();
+  };
   return (
-    <div role="radiogroup" aria-label={nombre} className={cn("flex flex-wrap gap-2", className)}>
-      {opciones.map((o) => (
+    <div role="radiogroup" aria-label={nombre} onKeyDown={tecla} className={cn("flex flex-wrap gap-2", className)}>
+      {opciones.map((o, i) => (
         <button
           key={o.id}
           type="button"
           role="radio"
           aria-checked={o.id === valor}
+          tabIndex={i === Math.max(0, elegida) ? 0 : -1}
           onClick={() => onCambio(o.id)}
           className={cn("min-h-11 rounded-lg border px-3.5 py-2 text-left text-[15px] transition-colors", o.id === valor ? "border-tinta bg-tinta text-white" : "border-linea-fuerte bg-hoja hover:bg-fondo")}
         >
@@ -129,7 +139,7 @@ export function Paso({ valor, onCambio, unidad, max, presentacion, grande, nombr
   const n = valor ?? 0;
   return (
     <div className="inline-flex flex-col items-stretch gap-1.5">
-      <div className={cn("inline-flex items-stretch overflow-hidden rounded-xl border border-linea-fuerte bg-hoja focus-within:border-tinta")}>
+      <div className={cn("inline-flex items-stretch overflow-hidden rounded-xl border border-linea-fuerte bg-hoja focus-within:border-tinta focus-within:ring-1 focus-within:ring-tinta")}>
         <button type="button" aria-label={`Restar a ${nombre}`} disabled={n <= 0} onClick={() => poner(Math.max(0, n - 1))} className={cn("grid place-items-center hover:bg-fondo disabled:text-linea-fuerte", lado)}>
           <Minus size={20} aria-hidden />
         </button>
@@ -144,7 +154,7 @@ export function Paso({ valor, onCambio, unidad, max, presentacion, grande, nombr
             onFocus={(e) => e.target.select()}
             onBlur={() => setTexto(null)}
             style={{ width: `${Math.max(1, (texto ?? (valor == null ? (vacio ?? "0") : numero(valor))).length) + 0.6}ch` }}
-            className={cn("max-w-28 bg-transparent text-right font-semibold tabular-nums outline-none placeholder:text-[#a59d96]", grande ? "text-2xl" : "text-lg")}
+            className={cn("max-w-28 bg-transparent text-right font-semibold tabular-nums outline-none placeholder:text-tenue", grande ? "text-2xl" : "text-lg")}
           />
           <span className="text-sm text-piedra">{unidad}</span>
         </label>

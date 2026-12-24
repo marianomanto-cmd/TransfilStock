@@ -154,7 +154,7 @@ function DatoNumero({ s, valor, onCambio, id }: { s: Tramo; valor: Valor; onCamb
           onCambio(leerNumero(e.target.value) ?? "");
         }}
         onBlur={() => setTexto(null)}
-        className="h-full w-full min-w-0 rounded-lg bg-transparent px-3 text-base tabular-nums outline-none placeholder:text-[#a59d96]"
+        className="h-full w-full min-w-0 rounded-lg bg-transparent px-3 text-base tabular-nums outline-none placeholder:text-tenue"
       />
       {unidad && <span className="text-sm text-piedra">{unidad}</span>}
     </div>
