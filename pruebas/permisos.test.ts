@@ -90,3 +90,20 @@ test("una carga la anula quien la hizo, en el día; después, Administración", 
   expect(b.articulos.de(id)).toMatchObject({ existencia: 100, valor: pesos(1_000) });
   expect(() => hacer(b, "administracion", "anular", { grupo: "e2", motivo: "x" })).toThrow(/ya está anulado/);
 });
+
+test("un borrador se rehace entero, y ya aprobado no se toca", () => {
+  const b = baseDePrueba();
+  const uno = articulo(b, "TOAC", ["", "M06", 40, "", ""]);
+  const dos = articulo(b, "TOAC", ["", "M08", 20, "", ""], "A-01-2");
+  const { notaId } = hacer(b, "panol", "crearNota", { proveedorId: "P1", renglones: [{ articuloId: uno, cantidad: 100, precio: 200_00 }] });
+  const [r] = b.renglonesNota.por("notaId", notaId);
+  // Quien la armó la puede corregir; otra persona necesita operar notas de pedido.
+  hacer(b, "panol", "editarNota", { notaId, renglones: [{ id: r.id, articuloId: uno, cantidad: 150, precio: 210_00 }, { articuloId: dos, cantidad: 50, precio: 300_00 }] });
+  expect(b.renglonesNota.por("notaId", notaId).map((x) => [x.articuloId, x.cantidad, x.precio])).toEqual([[uno, 150, 210_00], [dos, 50, 300_00]]);
+  expect(() => hacer(b, "ingenieria", "editarNota", { notaId, renglones: [{ articuloId: dos, cantidad: 50, precio: 300_00 }] })).toThrow();
+  hacer(b, "compras", "editarNota", { notaId, renglones: [{ articuloId: dos, cantidad: 80, precio: 300_00 }] });
+  expect(b.renglonesNota.por("notaId", notaId).map((x) => [x.articuloId, x.cantidad])).toEqual([[dos, 80]]);
+  expect(() => hacer(b, "compras", "editarNota", { notaId, renglones: [] })).toThrow(/sin renglones/);
+  hacer(b, "compras", "avanzarNota", { notaId, a: "para aprobar" });
+  expect(() => hacer(b, "compras", "editarNota", { notaId, renglones: [{ articuloId: dos, cantidad: 10, precio: 1 }] })).toThrow(/no se cambia/);
+});

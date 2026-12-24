@@ -93,7 +93,7 @@ export function Tabla<F extends object>({ filas, columnas: todas, clave, ruta, o
                   {datos.map((c) => (
                     <div key={c.titulo} className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-2">
                       <dt className="text-piedra">{c.titulo}</dt>
-                      <dd className="tabular-nums">{c.celda(f)}</dd>
+                      <dd className="ml-auto text-right tabular-nums">{c.celda(f)}</dd>
                     </div>
                   ))}
                 </dl>

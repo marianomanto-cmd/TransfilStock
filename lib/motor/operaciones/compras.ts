@@ -323,8 +323,9 @@ export const avanzarNota = operacion((c, a: { notaId: string; a: NotaPedido["est
   const { b } = c;
   const n = b.notas.de(a.notaId);
   if (a.a === "anulada") {
-    c.exigir("notas", "O");
+    c.exigir("notas", n.estado === "borrador" && n.pedidaPor === c.usuario.id ? "P" : "O");
     if (n.estado === "recibida" || n.estado === "recibida en parte") throw new ErrorDeStock(`De la N.P. ${n.numero} ya llegó material: no se puede anular.`);
+    if (n.estado === "anulada") throw new ErrorDeStock(`La N.P. ${n.numero} ya estaba anulada.`);
   } else {
     if (PASOS_NOTA[n.estado as keyof typeof PASOS_NOTA] !== a.a) throw new ErrorDeStock(`La N.P. ${n.numero} está ${n.estado}.`);
     c.exigir("notas", a.a === "aprobada" ? "A" : "O");
@@ -346,13 +347,25 @@ export const cerrarNota = operacion((c, a: { notaId: string }) => {
   return { notaId: n.id };
 });
 
-export const editarNota = operacion((c, a: { notaId: string; renglones: { id: string; cantidad: number; precio: number }[] }) => {
-  c.exigir("notas", "O");
+/** Un borrador se puede rehacer entero: lo que no viene en la lista se saca. */
+export const editarNota = operacion((c, a: { notaId: string; proveedorId?: string; ocId?: string; comentario?: string; renglones: (RenglonAPedir & { id?: string })[] }) => {
   const { b } = c;
   const n = b.notas.de(a.notaId);
+  c.exigir("notas", n.pedidaPor === c.usuario.id ? "P" : "O");
   if (n.estado !== "borrador") throw new ErrorDeStock(`La N.P. ${n.numero} ya está ${n.estado}: no se cambia.`);
-  for (const r of a.renglones) b.renglonesNota.cambiar(r.id, { cantidad: positiva(r.cantidad, "Pedido"), precio: Math.round(r.precio) });
-  return { notaId: n.id };
+  const renglones = a.renglones.filter((r) => r.cantidad > 0);
+  if (!renglones.length) throw new ErrorDeStock("La nota de pedido se queda sin renglones. Si no hace falta, anulala.");
+  if (a.proveedorId && !b.proveedores.get(a.proveedorId)) throw new ErrorDeStock("Falta elegir el proveedor.");
+  b.notas.cambiar(n.id, { proveedorId: a.proveedorId ?? n.proveedorId, ocId: a.ocId || undefined, comentario: a.comentario?.trim() || undefined });
+  const quedan = new Set(renglones.map((r) => r.id));
+  for (const r of b.renglonesNota.por("notaId", n.id)) if (!quedan.has(r.id)) b.renglonesNota.borrar(r.id);
+  for (const r of renglones) {
+    const cantidad = positiva(r.cantidad, c.articulo(r.articuloId).codigo);
+    const precio = Math.round(r.precio);
+    if (r.id) b.renglonesNota.cambiar(r.id, { cantidad, precio });
+    else b.renglonesNota.agregar({ id: c.id("RN"), notaId: n.id, articuloId: r.articuloId, cantidad, precio, recibida: 0 });
+  }
+  return { notaId: n.id, numero: n.numero };
 });
 
 /* ---------- chapa: solo se cruza ---------- */

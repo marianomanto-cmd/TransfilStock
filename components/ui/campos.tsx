@@ -23,6 +23,31 @@ export function Campo({ nombre, ayuda, error, children, className }: { nombre: R
 export function Entrada({ className, ref, ...p }: InputHTMLAttributes<HTMLInputElement> & { ref?: Ref<HTMLInputElement> }) {
   return <input ref={ref} className={cn(caja, "h-11 px-3", className)} {...p} />;
 }
+/** Un precio en pesos, sin IVA. Adentro se guarda en centavos. */
+export function EntradaPrecio({ valor, onCambio, moneda = "$", className, ...p }: { valor: number; onCambio: (centavos: number) => void; moneda?: string; className?: string } & Omit<InputHTMLAttributes<HTMLInputElement>, "onChange" | "value">) {
+  const [texto, setTexto] = useState<string | null>(null);
+  return (
+    <div className={cn("relative", className)}>
+      <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-piedra" aria-hidden>
+        {moneda}
+      </span>
+      <input
+        inputMode="decimal"
+        autoComplete="off"
+        value={texto ?? (valor ? numero(valor / 100) : "")}
+        placeholder="0"
+        onFocus={(e) => e.target.select()}
+        onBlur={() => setTexto(null)}
+        onChange={(e) => {
+          setTexto(e.target.value);
+          onCambio(Math.max(0, Math.round((leerNumero(e.target.value) ?? 0) * 100)));
+        }}
+        className={cn(caja, "h-11 pr-3 text-right tabular-nums", moneda.length > 1 ? "pl-12" : "pl-8")}
+        {...p}
+      />
+    </div>
+  );
+}
 export function Area({ className, ...p }: TextareaHTMLAttributes<HTMLTextAreaElement>) {
   return <textarea rows={3} className={cn(caja, "px-3 py-2.5", className)} {...p} />;
 }

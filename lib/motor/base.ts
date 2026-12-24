@@ -53,6 +53,12 @@ export class Tabla<F extends Fila> {
     this.base.anotar(() => this.poner(antes, f));
     return f;
   }
+  /** Solo para borradores: lo que ya se confirmó no se borra, se anula. */
+  borrar(id: string) {
+    const f = this.de(id);
+    this.quitar(id);
+    this.base.anotar(() => this.poner(f));
+  }
 
   private poner(f: F, antes?: F) {
     this.filas.set(f.id, f);
@@ -144,6 +150,17 @@ export class Base {
       this.diario = null;
       for (let i = pasos.length - 1; i >= 0; i--) pasos[i]();
       throw e;
+    }
+  }
+
+  /** Corre algo, mira cómo quedaría y lo vuelve atrás. */
+  ensayo<R>(fn: () => R): R {
+    const pasos: (() => void)[] = (this.diario = []);
+    try {
+      return fn();
+    } finally {
+      this.diario = null;
+      for (let i = pasos.length - 1; i >= 0; i--) pasos[i]();
     }
   }
 

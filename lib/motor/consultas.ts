@@ -414,7 +414,7 @@ export function aReponer(b: Base): AReponer[] {
       enCamino: camino,
       proyectado,
       sugerido,
-      motivo: urgente ? (vales > a.existencia ? "Lo espera un vale" : a.existencia < 0 ? "Saldo en rojo" : "Lo espera una OC") : a.existencia === 0 ? "Sin existencia" : "Bajo el mínimo",
+      motivo: urgente ? (a.existencia < 0 ? "Saldo en rojo" : vales > a.existencia ? "Lo espera un vale" : "Lo espera una OC") : a.existencia === 0 ? "Sin existencia" : "Bajo el mínimo",
       urgente,
     });
   }

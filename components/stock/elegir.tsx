@@ -178,9 +178,9 @@ export function ElegirDestino({ valor, onCambio, tipos = ["oc", "sector", "perso
 }
 
 /** Los números de serie que hay para entregar, para marcar cuáles salen. */
-export function ElegirSeries({ articulo, valor, onCambio, estado = "stock" }: { articulo: Articulo; valor: string[]; onCambio: (ids: string[]) => void; estado?: Serie["estado"] }) {
+export function ElegirSeries({ articulo, valor, onCambio, estado = "stock", entre }: { articulo: Articulo; valor: string[]; onCambio: (ids: string[]) => void; estado?: Serie["estado"]; entre?: (s: Serie) => boolean }) {
   const { b } = useStock();
-  const series = b.series.por("articuloId", articulo.id).filter((s) => s.estado === estado);
+  const series = b.series.por("articuloId", articulo.id).filter((s) => s.estado === estado && (!entre || entre(s)));
   if (!series.length) return <p className="text-sm text-piedra">No hay ninguno con número de serie para elegir.</p>;
   return (
     <div role="group" aria-label={`Series de ${articulo.codigo}`} className="flex flex-wrap gap-2">

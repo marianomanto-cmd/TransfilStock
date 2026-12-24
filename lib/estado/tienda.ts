@@ -2,7 +2,7 @@ import { useMemo, useSyncExternalStore } from "react";
 import { PERSONAS } from "@/lib/demo/maestros";
 import { sembrar } from "@/lib/demo/semillas";
 import { ahora, dia } from "@/lib/fechas";
-import { type Args, Base, type Nombre, type Resultado, ejecutar } from "@/lib/motor";
+import { type Args, Base, ErrorDeStock, type Nombre, type Resultado, ejecutar } from "@/lib/motor";
 import { puede } from "@/lib/motor/permisos";
 import type { Funcion, Nivel, Persona } from "@/lib/motor/tipos";
 
@@ -147,6 +147,21 @@ class Tienda {
     this.guardar();
     this.refrescar({ aviso: undefined });
     return r;
+  }
+
+  /** Qué pasaría si se hiciera: corre la operación, mira cómo queda y deja todo como estaba. */
+  ensayar<N extends Nombre, R>(nombre: N, args: Args<N>, mirar: (b: Base, grupo: string) => R): R | undefined {
+    const { persona, hoy } = this.demo;
+    if (!persona) return;
+    try {
+      return this.base.ensayo(() => {
+        ejecutar(this.base, nombre, args, { id: "ensayo", usuarioId: persona.id, fecha: hoy });
+        return mirar(this.base, "ensayo");
+      });
+    } catch (e) {
+      if (e instanceof ErrorDeStock) return;
+      throw e;
+    }
   }
 
   /** El número de la última operación, para poder deshacerla. */
