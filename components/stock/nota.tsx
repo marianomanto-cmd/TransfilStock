@@ -8,6 +8,7 @@ import { cn } from "@/lib/estilo";
 import { cantidad as cant, pesos, plural, precio } from "@/lib/formato";
 import type { Base } from "@/lib/motor";
 import { ocsAbiertas, reposicion } from "@/lib/motor/consultas";
+import { NOMBRE_ROL } from "@/lib/motor/permisos";
 import type { NotaPedido } from "@/lib/motor/tipos";
 import { Ficha } from "./articulo";
 import { BuscarArticulo, muestraDe } from "./elegir";
@@ -140,7 +141,7 @@ export function EditorNota({ inicial, texto, onGuardar }: { inicial: NotaEditabl
                 <span className="text-xl font-semibold tabular-nums">{pesos(total)}</span>
               </p>
             )}
-            {!conPrecios && <p className="text-sm text-piedra">Los precios los completa Compras.</p>}
+            {!conPrecios && <p className="text-sm text-piedra">Los precios los completa {NOMBRE_ROL.panol}.</p>}
           </div>
         </Panel>
         <Pie>

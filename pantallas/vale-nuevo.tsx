@@ -60,7 +60,7 @@ export default function ValeNuevo() {
     );
   return (
     <>
-      <Titulo atras={{ a: "/vales", texto: "Vales" }} detalle="El pañol lo junta y te espera listo. Lo que no haya queda pedido, y Compras se entera.">
+      <Titulo atras={{ a: "/vales", texto: "Vales" }} detalle="El pañol lo junta y te espera listo. Lo que no haya le queda entre lo que hay que comprar.">
         Pedir material
       </Titulo>
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">

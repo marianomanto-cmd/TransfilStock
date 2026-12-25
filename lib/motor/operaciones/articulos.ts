@@ -1,6 +1,7 @@
-import { ErrorDeStock, catalogoDe, r3 } from "../base";
+import { type Base, ErrorDeStock, catalogoDe, r3 } from "../base";
 import { type Control, type Grupo, type Tramo, type Valor, UNIDADES, armar, nombreLista, opciones, plano } from "@/lib/catalogo";
-import type { Articulo, FamiliaNueva, Presentacion, RubroNuevo } from "../tipos";
+import { NOMBRE_ROL } from "../permisos";
+import type { Articulo, FamiliaNueva, Presentacion, Rol, RubroNuevo, Solicitud } from "../tipos";
 import { type Contexto, operacion } from "./nucleo";
 import { recordarNombre } from "./panol";
 
@@ -12,15 +13,19 @@ interface DatosDePanol {
   proveedorId?: string;
 }
 
-/** Aprueba códigos: Ingeniería los directos, Administración los indirectos, Dirección cualquiera. */
-export function puedeAprobar(c: Pick<Contexto, "usuario" | "puede">, grupo: Grupo, tipo?: string) {
-  if (!c.puede("familias", "A")) return false;
-  const { rol } = c.usuario;
-  if (rol === "direccion") return true;
-  if (tipo === "rubro") return false;
-  return rol === (grupo === "D" ? "ingenieria" : "administracion");
+/**
+ * A qué puesto le toca aprobar un código: Taller e ingeniería los directos, Administración los
+ * indirectos, Dirección los rubros. Nadie aprueba lo que pidió: si en ese puesto no hay otra
+ * persona, le toca a Dirección, y lo que pide Dirección a Administración.
+ */
+export function quienAprueba(b: Base, s: Pick<Solicitud, "grupo" | "pedidaPor"> & { tipo?: string }): Rol {
+  const rol = s.tipo === "rubro" ? "direccion" : s.grupo === "D" ? "taller" : "administracion";
+  if (b.personas.todas().some((p) => p.usuario && p.rol === rol && p.id !== s.pedidaPor)) return rol;
+  return rol === "direccion" ? "administracion" : "direccion";
 }
-export const quienAprueba = (grupo: Grupo, tipo?: string) => (tipo === "rubro" ? "Dirección" : grupo === "D" ? "Ingeniería" : "Administración");
+/** Dirección puede con cualquiera que no haya pedido. */
+export const puedeAprobar = (c: Pick<Contexto, "b" | "usuario" | "puede">, s: Pick<Solicitud, "grupo" | "tipo" | "pedidaPor">) =>
+  c.puede("familias", "A") && c.usuario.id !== s.pedidaPor && (c.usuario.rol === "direccion" || c.usuario.rol === quienAprueba(c.b, s));
 
 function siguienteId(c: Contexto) {
   return `A${String(c.b.siguiente("articulo")).padStart(4, "0")}`;
@@ -249,8 +254,9 @@ export const resolverSolicitud = operacion(
     const { b } = c;
     const s = b.solicitudes.de(a.solicitudId);
     if (s.estado !== "para aprobar") throw new ErrorDeStock(`La solicitud ${s.numero} ya está ${s.estado}.`);
-    if (!puedeAprobar(c, s.grupo, s.tipo)) throw new ErrorDeStock(`Esta solicitud la aprueba ${quienAprueba(s.grupo, s.tipo)}.`);
-    if (s.pedidaPor === c.usuario.id) throw new ErrorDeStock("Quien pide un código no lo aprueba.");
+    const toca = NOMBRE_ROL[quienAprueba(b, s)];
+    if (s.pedidaPor === c.usuario.id) throw new ErrorDeStock(`Quien pide un código no lo aprueba. Le toca a ${toca}.`);
+    if (!puedeAprobar(c, s)) throw new ErrorDeStock(`Esta solicitud la aprueba ${toca}.`);
     const cerrar = (estado: "aprobada" | "unida" | "rechazada") =>
       b.solicitudes.cambiar(s.id, { estado, resueltaPor: c.usuario.id, resueltaEl: c.fecha, respuesta: a.respuesta?.trim() || undefined });
 

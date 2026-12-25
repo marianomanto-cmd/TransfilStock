@@ -168,9 +168,11 @@ function Pestanas({ onMenu }: { onMenu: () => void }) {
   const { yo } = useStock();
   const { camino } = useRuta();
   const [una, otra] = PESTANAS[yo.rol];
+  // /vales/nuevo es «Pedir», aunque también empiece con /vales.
+  const cual = [INICIO, una, otra].filter((i) => activo(i, camino)).sort((x, y) => y.ruta.length - x.ruta.length)[0];
   const clase = "flex flex-1 flex-col items-center justify-center gap-1 text-[12px] font-medium";
   const tab = (i: Item) => (
-    <Enlace key={i.ruta} href={i.ruta} aria-current={activo(i, camino) ? "page" : undefined} className={cn(clase, activo(i, camino) ? "text-tinta [&>svg]:text-naranja-texto" : "text-piedra")}>
+    <Enlace key={i.ruta} href={i.ruta} aria-current={i === cual ? "page" : undefined} className={cn(clase, i === cual ? "text-tinta [&>svg]:text-naranja-texto" : "text-piedra")}>
       <i.Icono size={22} strokeWidth={1.9} aria-hidden />
       {i.nombre}
     </Enlace>

@@ -186,7 +186,7 @@ export const resolverCruce = operacion((c, a: { decisiones: { renglonId: string;
   if (!a.decisiones.length) throw new ErrorDeStock("No hay diferencias para resolver.");
   const facturas = new Set<string>();
   for (const { renglonId, decision } of a.decisiones) {
-    // Reclamar o esperar lo hace Compras; cambiar un costo, no.
+    // Reclamar o esperar lo hace quien compra; cambiar un costo, no.
     c.exigir("cruce", decision === "aprobar" || decision === "reclamar precio" ? "A" : "O");
     const rf = b.renglonesFactura.de(renglonId);
     if (rf.estado !== "diferencia") throw new ErrorDeStock("Ese renglón ya estaba resuelto.", { texto: "Ver la factura", ruta: `/cruce/${rf.facturaId}` });

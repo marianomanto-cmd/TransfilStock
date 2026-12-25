@@ -32,6 +32,7 @@ export const pedirVale = operacion(
       numero,
       destino,
       personaId: a.personaId,
+      pedidoPor: c.usuario.id,
       sector: a.sector,
       fecha: c.fecha,
       para: a.para,
@@ -58,7 +59,7 @@ export const prepararVale = operacion((c, a: { valeId: string }) => {
 
 export const anularVale = operacion((c, a: { valeId: string }) => {
   const v = c.b.vales.de(a.valeId);
-  if (v.personaId !== c.usuario.id) c.exigir("entregas", "O");
+  if (v.personaId !== c.usuario.id && v.pedidoPor !== c.usuario.id) c.exigir("entregas", "O");
   if (v.estado !== "pedido" && v.estado !== "en preparación") throw new ErrorDeStock(`El vale ${v.numero} está ${v.estado}: ya no se anula.`);
   c.b.vales.cambiar(v.id, { estado: "anulado" });
   return { valeId: v.id };

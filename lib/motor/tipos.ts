@@ -2,7 +2,7 @@ import type { Control, Grupo, Tramo, Valor } from "@/lib/catalogo";
 
 /* ---------- personas y permisos ---------- */
 
-export type Rol = "panol" | "taller" | "ingenieria" | "compras" | "administracion" | "direccion";
+export type Rol = "panol" | "taller" | "administracion" | "direccion";
 /** - ninguno, V ve, P pide, O opera, A aprueba. Cada nivel incluye a los anteriores. */
 export type Nivel = "-" | "V" | "P" | "O" | "A";
 export type Funcion =
@@ -368,7 +368,10 @@ export interface Vale {
   id: string;
   numero: string;
   destino: Destino;
+  /** quién lo va a retirar */
   personaId: string;
+  /** quién lo cargó en la app */
+  pedidoPor: string;
   sector: string;
   fecha: string;
   para: "hoy" | "mañana" | "esta semana";

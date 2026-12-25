@@ -82,6 +82,17 @@ test("al empezar de nuevo no queda nada de lo anterior", () => {
   expect(discos(abrir()).existencia).toBe(habia);
 });
 
+test("quien vuelve con algo guardado de antes arranca de nuevo, con aviso, y elige puesto", () => {
+  localStorage.setItem("transfilstock.demo", JSON.stringify({ version: 1, desde: "2026-12-23", hechas: [{ id: "x", nombre: "crearNota", args: {}, quien: "brenda", fecha: "2026-12-23T10:00" }], vistas: ["/valuacion"], cola: [] }));
+  sessionStorage.setItem("transfilstock.persona", "brenda");
+  const t = abrir();
+  expect(t.leer()).toMatchObject({ persona: undefined, desde: "2026-12-24" });
+  expect(t.leer().aviso).toMatch(/arrancó de nuevo/);
+  t.entrar("lino");
+  entregar(t, 1);
+  expect(abrir().leer()).toMatchObject({ persona: { id: "lino" }, aviso: undefined });
+});
+
 test("sin nada cargado, los datos se corren al día de hoy", () => {
   abrir();
   vi.setSystemTime(new Date("2027-01-05T13:00:00Z"));

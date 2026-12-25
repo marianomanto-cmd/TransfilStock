@@ -20,7 +20,7 @@ import { contexto } from "@/lib/motor";
 import { catalogoDe } from "@/lib/motor/base";
 import { tituloSolicitud } from "@/lib/motor/hoy";
 import { buscarCodigo, parecidos, puedeAprobar, quienAprueba } from "@/lib/motor/operaciones/articulos";
-import { quienes } from "@/lib/motor/permisos";
+import { NOMBRE_ROL, quienes } from "@/lib/motor/permisos";
 import type { Articulo, Solicitud } from "@/lib/motor/tipos";
 
 const TONO: Record<Solicitud["estado"], Tono> = { "para aprobar": "activo", aprobada: "ok", unida: "ok", rechazada: "mal" };
@@ -33,7 +33,7 @@ const EstadoSolicitud = ({ s }: { s: Solicitud }) => (
 export default function Solicitudes() {
   const { b, hoy, puedo } = useStock();
   const { consulta } = useRuta();
-  if (!puedo("articulos", "P")) return <SinPermiso quien={quienes(b, "articulos", "P")} />;
+  if (!puedo("familias", "P")) return <SinPermiso quien={quienes(b, "familias", "P")} />;
   const una = b.solicitudes.get(consulta.get("ver"));
   if (una) return <Una key={una.id} s={una} />;
   const pendientes = b.solicitudes.todas().filter((s) => s.estado === "para aprobar");
@@ -73,7 +73,7 @@ export default function Solicitudes() {
               ),
             },
             { titulo: "Lo pidió", movil: "detalle", valor: (s) => b.personas.de(s.pedidaPor).nombre, celda: (s) => `${b.personas.de(s.pedidaPor).nombre}, ${hace(s.fecha, hoy)}` },
-            { titulo: "Aprueba", movil: "detalle", valor: (s) => quienAprueba(s.grupo, s.tipo), celda: (s) => (s.estado === "para aprobar" ? <span className="text-piedra">Aprueba {quienAprueba(s.grupo, s.tipo)}</span> : s.resueltaPor ? <span className="text-piedra">Resolvió {b.personas.de(s.resueltaPor).nombre}</span> : null) },
+            { titulo: "Aprueba", movil: "detalle", valor: (s) => NOMBRE_ROL[quienAprueba(b, s)], celda: (s) => (s.estado === "para aprobar" ? <span className="text-piedra">Aprueba {NOMBRE_ROL[quienAprueba(b, s)]}</span> : s.resueltaPor ? <span className="text-piedra">Resolvió {b.personas.de(s.resueltaPor).nombre}</span> : null) },
             { titulo: "Estado", movil: "extremo", valor: (s) => s.estado, celda: (s) => <EstadoSolicitud s={s} /> },
           ]}
         />
@@ -88,7 +88,8 @@ function Una({ s }: { s: Solicitud }) {
   const [abierta, setAbierta] = useState<"unir" | "rechazar">();
   const pendiente = s.estado === "para aprobar";
   const mia = s.pedidaPor === yo.id;
-  const puede = pendiente && !mia && puedeAprobar(contexto(b, yo.id, hoy), s.grupo, s.tipo);
+  const puede = pendiente && puedeAprobar(contexto(b, yo.id, hoy), s);
+  const toca = NOMBRE_ROL[quienAprueba(b, s)];
   const a = b.articulos.get(s.articuloId);
   const familia: Familia | undefined = s.familiaNueva && { p: s.familiaNueva.id, n: s.familiaNueva.nombre, s: s.familiaNueva.tramos, u: s.familiaNueva.unidad, c: s.familiaNueva.control, no: s.familiaNueva.norma, rubro: catalogoDe(b).rubro(s.familiaNueva.rubroId)! };
   const aprobar = (mas: { familia?: string; valores?: Valor[] } = {}, bien = "Quedó aprobado", detalle?: string) => hacer("resolverSolicitud", { solicitudId: s.id, accion: "aprobar", ...mas }, { bien, detalle });
@@ -112,8 +113,8 @@ function Una({ s }: { s: Solicitud }) {
       {!puede && (
         <div className="mb-5">
           {pendiente ? (
-            <Aviso tono="activo" titulo={mia ? "La pediste vos, la aprueba otra persona" : `La aprueba ${quienAprueba(s.grupo, s.tipo)}`}>
-              {mia && `Le toca a ${quienAprueba(s.grupo, s.tipo)}${quienAprueba(s.grupo, s.tipo) === "Dirección" ? "" : " o a Dirección"}. `}En la demo podés cambiar de puesto desde tu nombre, arriba.
+            <Aviso tono="activo" titulo={mia ? `La pediste vos, así que la aprueba ${toca}` : `La aprueba ${toca}`}>
+              En la demo podés cambiar de puesto desde tu nombre, arriba.
             </Aviso>
           ) : (
             <Aviso tono={s.estado === "rechazada" ? "mal" : "ok"} titulo={s.estado === "unida" ? "Era uno que ya existía" : s.estado === "rechazada" ? "Se rechazó" : "Aprobada"} accion={a && s.estado !== "rechazada" ? { texto: "Ver el artículo", ruta: `/articulos/${a.unidoA ?? a.id}` } : familia ? { texto: "Ver la familia", ruta: `/familias/${familia.p}` } : undefined}>

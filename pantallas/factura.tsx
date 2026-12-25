@@ -16,7 +16,7 @@ import { cantidad as cant, pesos, pesosConSigno, porcentaje, precio } from "@/li
 import { r3 } from "@/lib/motor/base";
 import { papel, reparto, tresVias } from "@/lib/motor/consultas";
 import type { Decision } from "@/lib/motor/operaciones/compras";
-import { quienes } from "@/lib/motor/permisos";
+import { NOMBRE_ROL, quienes } from "@/lib/motor/permisos";
 import type { Factura as TFactura, Reclamo } from "@/lib/motor/tipos";
 
 type Via = ReturnType<typeof tresVias>[number];
@@ -182,9 +182,11 @@ function Resolver({ f, vias }: { f: TFactura; vias: Via[] }) {
   );
   // Se prueba con los datos de verdad y se deja todo como estaba.
   const va = useMemo(() => (decisiones.some((d) => d.decision === "aprobar") && b ? tienda.ensayar("resolverCruce", { decisiones }, (x, grupo) => reparto(x, x.ajustes.por("grupo", grupo))) : undefined), [b, decisiones]);
-  if (!puedo("cruce", "O")) return <Aviso tono="aviso" titulo="Espera que la resuelvan">Compras reclama lo que falta y Administración aprueba los precios.</Aviso>;
+  if (!puedo("cruce", "O")) return <Aviso tono="aviso" titulo="Espera que la resuelvan">{NOMBRE_ROL.panol} reclama lo que falta y {NOMBRE_ROL.administracion} aprueba los precios.</Aviso>;
   const aprueba = puedo("cruce", "A");
-  const cuantas = vias.reduce((s, v) => s + (v.rf.motivo === "precio y cantidad" ? 2 : 1), 0);
+  const de = (que: string) => vias.filter((v) => v.rf.motivo?.includes(que)).length;
+  const cuantas = de("cantidad") + (aprueba ? de("precio") : 0);
+  const queda = decisiones.length < cuantas ? "Guardado. Queda algo por resolver" : !aprueba && de("precio") ? `Guardado. El precio lo aprueba ${NOMBRE_ROL.administracion}` : "";
   const partes = va ? [...(va.stock ? [["stock", va.stock] as [string, number]] : []), ...va.destinos] : [];
   return (
     <div className="grid min-w-0 gap-5">
@@ -213,7 +215,7 @@ function Resolver({ f, vias }: { f: TFactura; vias: Via[] }) {
                         ]}
                       />
                     ) : (
-                      <p className="text-[15px] text-piedra">El precio lo aprueba Administración.</p>
+                      <p className="text-[15px] text-piedra">El precio lo aprueba {NOMBRE_ROL.administracion}.</p>
                     )}
                   </div>
                 )}
@@ -244,11 +246,13 @@ function Resolver({ f, vias }: { f: TFactura; vias: Via[] }) {
         </Aviso>
       )}
       {fallo && <Aviso tono="mal">{fallo.mensaje}</Aviso>}
-      <Pie>
-        <Confirmar falta={decisiones.length ? "" : "Elegí qué hacer con cada diferencia"} onClick={() => hacer("resolverCruce", { decisiones }, { bien: decisiones.length < cuantas ? "Guardado. Queda algo por resolver" : `Factura ${f.numero} resuelta` })}>
-          {decisiones.length < cuantas ? `Confirmar ${decisiones.length} de ${cuantas}` : "Confirmar"}
-        </Confirmar>
-      </Pie>
+      {!!cuantas && (
+        <Pie>
+          <Confirmar falta={decisiones.length ? "" : cuantas > 1 ? "Elegí qué hacer con cada diferencia" : "Elegí qué hacer con la diferencia"} onClick={() => hacer("resolverCruce", { decisiones }, { bien: queda || `Factura ${f.numero} resuelta` })}>
+            {decisiones.length < cuantas ? `Confirmar ${decisiones.length} de ${cuantas}` : "Confirmar"}
+          </Confirmar>
+        </Pie>
+      )}
     </div>
   );
 }

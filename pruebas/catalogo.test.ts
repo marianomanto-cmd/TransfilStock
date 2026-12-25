@@ -60,8 +60,8 @@ describe("códigos nuevos", () => {
     if (!("codigo" in s)) throw new Error("sin código");
     expect(s.codigo).toBe("PEND-0123");
     hacer(b, "panol", "recibir", { proveedorId: "P1", tipo: "factura", documento: "A 1", fechaDocumento: "2026-12-10", renglones: [{ texto: "SENSOR ZIL XS2D", articuloId: s.articuloId!, segunPapel: 3, cantidad: 3, precio: pesos(9_000) }] });
-    expect(() => hacer(b, "administracion", "resolverSolicitud", { solicitudId: s.solicitudId, accion: "aprobar" })).toThrow(/la aprueba Ingeniería/);
-    hacer(b, "ingenieria", "resolverSolicitud", { solicitudId: s.solicitudId, accion: "aprobar" });
+    expect(() => hacer(b, "administracion", "resolverSolicitud", { solicitudId: s.solicitudId, accion: "aprobar" })).toThrow(/la aprueba Taller e ingeniería/);
+    hacer(b, "taller", "resolverSolicitud", { solicitudId: s.solicitudId, accion: "aprobar" });
     const a = b.articulos.de(s.articuloId!);
     expect(a).toMatchObject({ codigo: "SIN-ZIL-XS2D-04", estado: "activo", existencia: 3, valor: pesos(27_000) });
     expect(abrirCodigo(b, "PEND-0123")?.id).toBe(a.id);
@@ -77,8 +77,8 @@ describe("códigos nuevos", () => {
     const s = hacer(b, "panol", "solicitar", { tipo: "sin clasificar", detalle: "Aro de goma con resorte, 35 de adentro", grupo: "D", unidad: "u", ubicacionId: "A-01-2" });
     if (!("codigo" in s)) throw new Error("sin código");
     hacer(b, "panol", "recibir", { proveedorId: "P1", tipo: "factura", documento: "A 1", fechaDocumento: "2026-12-10", renglones: [{ texto: "RETEN 35X47", articuloId: s.articuloId!, segunPapel: 2, cantidad: 2, precio: pesos(1_600) }] });
-    expect(() => hacer(b, "ingenieria", "resolverSolicitud", { solicitudId: s.solicitudId, accion: "rechazar", respuesta: "no va" })).toThrow(/Ya entraron 2/);
-    hacer(b, "ingenieria", "resolverSolicitud", { solicitudId: s.solicitudId, accion: "unir", unirA: bueno });
+    expect(() => hacer(b, "taller", "resolverSolicitud", { solicitudId: s.solicitudId, accion: "rechazar", respuesta: "no va" })).toThrow(/Ya entraron 2/);
+    hacer(b, "taller", "resolverSolicitud", { solicitudId: s.solicitudId, accion: "unir", unirA: bueno });
     expect(b.articulos.de(bueno)).toMatchObject({ existencia: 6, valor: pesos(7_200) });
     expect(b.articulos.de(s.articuloId!)).toMatchObject({ existencia: 0, valor: 0, estado: "unido" });
     // La etiqueta vieja y los nombres viejos llevan al artículo que quedó.
@@ -91,8 +91,8 @@ describe("códigos nuevos", () => {
     const familia = { id: "ZZZ", nombre: "Pieza de prueba", rubroId: "bul", unidad: "u", control: "q" as const, tramos: [{ l: "Largo", p: 3, u: "mm", x: 25 }] };
     expect(() => hacer(b, "panol", "solicitar", { tipo: "familia", detalle: "", familia: { ...familia, id: "TOAC" } })).toThrow(/ya es de Tornillo/);
     expect(() => hacer(b, "panol", "solicitar", { tipo: "familia", detalle: "", familia: { ...familia, id: "CAB" } })).toThrow(/se confunde con CAB-/);
-    const { solicitudId } = hacer(b, "ingenieria", "solicitar", { tipo: "familia", detalle: "", familia });
-    expect(() => hacer(b, "ingenieria", "resolverSolicitud", { solicitudId, accion: "aprobar" })).toThrow(/no lo aprueba/);
+    const { solicitudId } = hacer(b, "taller", "solicitar", { tipo: "familia", detalle: "", familia });
+    expect(() => hacer(b, "taller", "resolverSolicitud", { solicitudId, accion: "aprobar" })).toThrow(/no lo aprueba/);
     hacer(b, "direccion", "resolverSolicitud", { solicitudId, accion: "aprobar" });
     const { codigo } = hacer(b, "panol", "crearArticulo", { familia: "ZZZ", valores: [120], ubicacionId: "A-01-1" });
     expect(codigo).toBe("ZZZ-120");

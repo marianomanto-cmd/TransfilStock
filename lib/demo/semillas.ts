@@ -124,7 +124,7 @@ const ENTREGAS: Entrega[] = [
 
 /** Los vales que están esperando esta mañana, del más viejo al más nuevo. */
 const PENDIENTES: { cuando: Cuando; hora: string; oc: string; maquina: string; quien: string; para: Vale["para"]; comentario?: string; pide: string }[] = [
-  { cuando: -1, hora: "16:20", oc: "1044", maquina: "Aspirador 1", quien: "tadeo", para: "hoy", comentario: "Para cerrar el gabinete", pide: "CART-325-0660-001 1, FIL-AIR-MET-0600-0600-050 1, BURL-2HON-L 3, CIE-CR12L 2" },
+  { cuando: -1, hora: "16:20", oc: "1044", maquina: "Aspirador 1", quien: "tadeo", para: "mañana", comentario: "Para cerrar el gabinete", pide: "CART-325-0660-001 1, FIL-AIR-MET-0600-0600-050 1, BURL-2HON-L 3, CIE-CR12L 2" },
   { cuando: 0, hora: "07:42", oc: "1042", maquina: "Transportador 2", quien: "tadeo", para: "hoy", pide: "TOAC-M06-040 120, TUA-M10 40, ARP-10 60, SOB-025-UCF205 4, CAD-ARR-0381-REF 14, STD-GM-0033-I0600-P1 1" },
 ];
 const ULTIMO_VALE = 231;
@@ -266,7 +266,7 @@ export function sembrar(hoy: string): Base {
   FICHAS.forEach((f, i) => {
     const grupo = CATALOGO.familia(f.familia)!.rubro.grupo;
     agendar(inicio, minuto(Math.floor(i / 5), 7), () => {
-      const { articuloId, codigo } = hacer(grupo === "D" ? "irina" : "olga", "crearArticulo", {
+      const { articuloId, codigo } = hacer(grupo === "D" ? "tadeo" : "olga", "crearArticulo", {
         familia: f.familia,
         valores: valoresDe(f),
         ubicacionId: f.lugar,
@@ -306,8 +306,8 @@ export function sembrar(hoy: string): Base {
   for (const l of LISTAS)
     agendar(fechaDe(l.cuando), "09:10", () => {
       const renglones = partir(l.lista).map((x) => ({ articuloId: art(x.codigo).id, cantidad: x.n[0], codigo: x.codigo }));
-      hacer("irina", "cargarLista", { ocId: l.oc, renglones });
-      if (l.reserva) hacer("irina", "reservar", { ocId: l.oc, renglones: renglones.filter((r) => !APARTE.has(r.codigo)) });
+      hacer("tadeo", "cargarLista", { ocId: l.oc, renglones });
+      if (l.reserva) hacer("tadeo", "reservar", { ocId: l.oc, renglones: renglones.filter((r) => !APARTE.has(r.codigo)) });
     });
   const sectorDe = (quien: string) => PERSONAS.find((x) => x.id === quien)!.sector;
   ENTREGAS.forEach((e, i) => {
@@ -366,18 +366,18 @@ export function sembrar(hoy: string): Base {
 
   /** Arma la nota de pedido y la hace andar hasta donde llegue la fecha. */
   const pedir = (proveedorId: string, renglones: { codigo: string; cantidad: number; precio?: number }[], op: { demora?: number; hasta?: "borrador" | "para aprobar" | "aprobada" | "enviada"; comentario?: string } = {}) => {
-    const { notaId } = hacer("brenda", "crearNota", {
+    const { notaId } = hacer("lino", "crearNota", {
       proveedorId,
       comentario: op.comentario,
       renglones: renglones.map((r) => ({ articuloId: art(r.codigo).id, cantidad: r.cantidad, precio: r.precio ?? precioDeHoy(art(r.codigo)) })),
     });
     if (renglones.every((r) => EN_DOLARES.has(art(r.codigo).familia))) enDolares.set(notaId, cotizacion(b, ahora));
     if (op.hasta === "borrador") return notaId;
-    hacer("brenda", "avanzarNota", { notaId, a: "para aprobar" });
+    hacer("lino", "avanzarNota", { notaId, a: "para aprobar" });
     if (op.hasta === "para aprobar") return notaId;
     agendar(estaFecha(), "15:30", () => {
       hacer("olga", "avanzarNota", { notaId, a: "aprobada" });
-      if (op.hasta !== "aprobada") hacer("brenda", "avanzarNota", { notaId, a: "enviada" });
+      if (op.hasta !== "aprobada") hacer("lino", "avanzarNota", { notaId, a: "enviada" });
     });
     if (!op.hasta) agendar(despues(estaFecha(), op.demora ?? entre(3, 6)), `10:${entre(10, 55)}`, () => llegar(notaId));
     return notaId;
@@ -448,18 +448,18 @@ export function sembrar(hoy: string): Base {
     agendar(despues(estaFecha(), 1), "10:15", () => {
       for (const rf of b.renglonesFactura.por("facturaId", facturaId)) {
         if (rf.estado !== "diferencia") continue;
-        if (rf.motivo === "cantidad") hacer("brenda", "resolverCruce", { decisiones: [{ renglonId: rf.id, decision: "reclamar faltante" }] });
+        if (rf.motivo === "cantidad") hacer("lino", "resolverCruce", { decisiones: [{ renglonId: rf.id, decision: "reclamar faltante" }] });
         else hacer("olga", "resolverCruce", { decisiones: [{ renglonId: rf.id, decision: azar() < 0.6 ? "aprobar" : "reclamar precio" }] });
       }
       const reclamos = b.reclamos.todas().filter((r) => r.estado === "pendiente" && b.renglonesFactura.get(r.renglonFacturaId)?.facturaId === facturaId);
       for (const r of reclamos)
         agendar(despues(estaFecha(), entre(5, 9)), "12:05", () =>
-          hacer("brenda", "resolverReclamo", { reclamoId: r.id, resultado: "nota de crédito", numero: `${NUMERACION[proveedorId].factura[0]}-${String(300 + entre(0, 80)).padStart(8, "0")}` }),
+          hacer("lino", "resolverReclamo", { reclamoId: r.id, resultado: "nota de crédito", numero: `${NUMERACION[proveedorId].factura[0]}-${String(300 + entre(0, 80)).padStart(8, "0")}` }),
         );
     });
   };
 
-  // Lunes, miércoles y viernes Compras repone lo que está bajo el mínimo o le falta a una OC.
+  // Lunes, miércoles y viernes se repone lo que está bajo el mínimo o le falta a una OC.
   habiles.forEach((dia, i) => {
     const semana = new Date(`${dia}T12:00:00Z`).getUTCDay();
     if (i > 0 && i < N - 5 && semana % 2 === 1)
@@ -668,15 +668,15 @@ export function sembrar(hoy: string): Base {
   agendar(fechaDe(0.35), "10:50", () => {
     const { solicitudId } = hacer("lino", "solicitar", { tipo: "sin clasificar", detalle: "Bulón allen 8 x 25 que mandó la bulonera de muestra", grupo: "D", unidad: "u", ubicacionId: "A-06-2" });
     agendar(despues(estaFecha(), 1), "09:40", () =>
-      hacer("irina", "resolverSolicitud", { solicitudId, accion: "unir", unirA: art("TOAC-M08-025").id, respuesta: "Es el mismo tornillo, ya tenía código." }),
+      hacer("tadeo", "resolverSolicitud", { solicitudId, accion: "unir", unirA: art("TOAC-M08-025").id, respuesta: "Es el mismo tornillo, ya tenía código." }),
     );
   });
   agendar(fechaDe(0.6), "11:50", () => {
     const { solicitudId } = hacer("lino", "solicitar", { tipo: "valor", familia: "CAB-UNI", valores: ["0100", "BLA"], dato: "Color", clave: "BLA", texto: "blanco", ubicacionId: "R-06-6", minimo: 100, pedir: 100, proveedorId: "CEI" });
-    agendar(despues(estaFecha(), 1), "09:45", () => hacer("irina", "resolverSolicitud", { solicitudId, accion: "aprobar" }));
+    agendar(despues(estaFecha(), 1), "09:45", () => hacer("tadeo", "resolverSolicitud", { solicitudId, accion: "aprobar" }));
   });
   agendar(fechaDe(-4), "12:15", () =>
-    hacer("brenda", "solicitar", {
+    hacer("lino", "solicitar", {
       tipo: "familia",
       detalle: "Compramos dos por año y hoy no tienen dónde entrar",
       familia: {

@@ -1,9 +1,10 @@
-import { CalendarCheck, ClipboardCheck, ClipboardList, FileCheck2, Hourglass, Inbox, ListChecks, type LucideIcon, PackageMinus, PackagePlus, ReceiptText, ShieldCheck, ShoppingCart, Undo2, Wrench } from "lucide-react";
+import { CalendarCheck, ClipboardCheck, ClipboardList, FileCheck2, Hourglass, Inbox, ListChecks, type LucideIcon, PackageMinus, PackagePlus, PackageSearch, ReceiptText, ShieldCheck, ShoppingCart, Undo2, Wrench } from "lucide-react";
 import { useMemo } from "react";
 import { BarraFina } from "@/components/graficos";
 import { BotonEnlace } from "@/components/ui/boton";
-import { Panel, Vacio } from "@/components/ui/basicos";
+import { Panel, Pestanas, Vacio } from "@/components/ui/basicos";
 import { Enlace } from "@/components/ui/enlace";
+import { useRuta } from "@/lib/estado/ruta";
 import { useStock } from "@/lib/estado/tienda";
 import { cn } from "@/lib/estilo";
 import { diaCorto, diaSemana, fechaCorta, mes } from "@/lib/fechas";
@@ -24,17 +25,21 @@ const ACCIONES: Record<Rol, Accion[]> = {
     { texto: "Recibir", ruta: "/recibir", Icono: PackagePlus },
     { texto: "Devolver", ruta: "/devolver", Icono: Undo2 },
     { texto: "Contar", ruta: "/contar", Icono: ClipboardCheck },
+    { texto: "Reponer", ruta: "/reposicion", Icono: ShoppingCart },
   ],
-  taller: [{ texto: "Pedir material", ruta: "/vales/nuevo", Icono: ClipboardList }],
-  ingenieria: [],
-  compras: [],
+  taller: [
+    { texto: "Pedir material", ruta: "/vales/nuevo", Icono: ClipboardList },
+    { texto: "Crear un artículo", ruta: "/articulos/nuevo", Icono: PackageSearch },
+  ],
   administracion: [],
   direccion: [],
 };
 
 export default function Inicio() {
   const { b, yo, hoy } = useStock();
-  const lista = useMemo(() => paraHoy(b, yo, hoy), [b, yo, hoy]);
+  const listas = useMemo(() => paraHoy(b, yo, hoy), [b, yo, hoy]);
+  const ver = useRuta().consulta.get("ver");
+  const cual = listas.find((l) => l.id === ver) ?? listas[0];
   const acciones = ACCIONES[yo.rol];
   const nombreDia = diaSemana(hoy);
   return (
@@ -46,44 +51,70 @@ export default function Inicio() {
         </p>
       </header>
       {!!acciones.length && (
-        <div className={cn("mb-7 grid gap-2.5", acciones.length > 1 ? "grid-cols-2 lg:grid-cols-4" : "max-w-sm")}>
+        <div className={cn("mb-7 grid grid-cols-6 gap-2.5", acciones.length > 2 ? "xl:grid-cols-5" : "max-w-2xl")}>
           {acciones.map(({ texto, ruta, Icono }, i) => (
-            <Enlace key={ruta} href={ruta} className={cn("flex h-20 items-center gap-3 rounded-xl px-4 text-lg font-semibold transition-colors md:h-24 md:px-5 md:text-xl", i === 0 ? "bg-naranja hover:bg-naranja-fuerte" : "border border-linea-fuerte bg-hoja hover:bg-fondo")}>
-              <Icono size={26} strokeWidth={1.9} aria-hidden /> {texto}
+            <Enlace
+              key={ruta}
+              href={ruta}
+              className={cn(
+                "flex h-20 items-center gap-3 rounded-xl px-4 text-lg leading-tight font-semibold transition-colors md:h-24 md:px-5 md:text-xl",
+                i === 0 ? "bg-naranja hover:bg-naranja-fuerte" : "border border-linea-fuerte bg-hoja hover:bg-fondo",
+                i < 2 ? "col-span-3" : "col-span-2 max-sm:flex-col max-sm:justify-center max-sm:gap-1.5 max-sm:px-1 max-sm:text-base",
+                acciones.length > 2 && "xl:col-span-1",
+              )}
+            >
+              <Icono size={26} strokeWidth={1.9} className="shrink-0" aria-hidden /> {texto}
             </Enlace>
           ))}
         </div>
       )}
       {yo.rol === "direccion" && <Numeros />}
-      <Panel titulo="Para hoy" pegado accion={!!lista.length && <span className="text-sm text-piedra tabular-nums">{lista.length}</span>}>
-        {lista.length ? (
-          <ul className="divide-y divide-linea">
-            {lista.map((p) => {
-              const Icono = ICONO[p.icono];
-              return (
-                <li key={p.id} className="flex items-center gap-3.5 px-4 py-3 md:px-5">
-                  <span className={cn("hidden size-10 shrink-0 place-items-center rounded-lg sm:grid", p.urgente ? "bg-naranja-claro text-naranja-texto" : "bg-fondo text-piedra")}>
-                    <Icono size={20} aria-hidden />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="font-medium">{p.titulo}</p>
-                    <p className="text-[15px] leading-snug text-piedra">{p.detalle}</p>
-                  </div>
-                  <BotonEnlace href={p.ruta} className="hidden sm:inline-flex">
-                    {p.accion}
-                  </BotonEnlace>
-                  <BotonEnlace href={p.ruta} tam="sm" className="sm:hidden">
-                    {p.accion}
-                  </BotonEnlace>
-                </li>
-              );
-            })}
-          </ul>
-        ) : (
-          <Vacio titulo="No tenés nada pendiente">Lo que te toque resolver va a aparecer acá.</Vacio>
-        )}
-      </Panel>
+      {listas.length > 1 && (
+        <div className="xl:hidden">
+          <Pestanas actual={cual.id} opciones={listas.map((l) => ({ id: l.id, nombre: l.nombre, cuantos: l.lista.length }))} />
+        </div>
+      )}
+      <div className={cn("grid grid-cols-[minmax(0,1fr)] items-start gap-5", listas.length > 1 && "xl:grid-cols-2")}>
+        {listas.map((l) => (
+          <div key={l.id} className={cn(l !== cual && "max-xl:hidden")}>
+            <ParaHoy titulo={l.titulo} lista={l.lista} cuenta={cn(listas.length > 1 && "max-xl:hidden")} />
+          </div>
+        ))}
+      </div>
     </>
+  );
+}
+
+function ParaHoy({ titulo, lista, cuenta }: { titulo: string; lista: Pendiente[]; cuenta: string }) {
+  return (
+    <Panel titulo={titulo} pegado accion={!!lista.length && <span className={cn("text-sm text-piedra tabular-nums", cuenta)}>{lista.length}</span>}>
+      {lista.length ? (
+        <ul className="divide-y divide-linea">
+          {lista.map((p) => {
+            const Icono = ICONO[p.icono];
+            return (
+              <li key={p.id} className="flex items-center gap-3.5 px-4 py-3 md:px-5">
+                <span className={cn("hidden size-10 shrink-0 place-items-center rounded-lg sm:grid", p.urgente ? "bg-naranja-claro text-naranja-texto" : "bg-fondo text-piedra")}>
+                  <Icono size={20} aria-hidden />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="font-medium">{p.titulo}</p>
+                  <p className="text-[15px] leading-snug text-piedra">{p.detalle}</p>
+                </div>
+                <BotonEnlace href={p.ruta} className="hidden sm:inline-flex">
+                  {p.accion}
+                </BotonEnlace>
+                <BotonEnlace href={p.ruta} tam="sm" className="sm:hidden">
+                  {p.accion}
+                </BotonEnlace>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <Vacio titulo="No tenés nada pendiente">Lo que te toque resolver va a aparecer acá.</Vacio>
+      )}
+    </Panel>
   );
 }
 

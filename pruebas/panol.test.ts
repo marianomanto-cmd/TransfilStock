@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { papelesDeMuestra } from "@/lib/demo/documentos";
 import { sembrar } from "@/lib/demo/semillas";
 import { ejecutar } from "@/lib/motor";
-import { consumoOc, conteoEnCurso, enCamino, paraContar, partesDelPanol, prestado } from "@/lib/motor/consultas";
+import { consumoOc, conteoEnCurso, enCamino, paraContar, paraCuando, partesDelPanol, prestado } from "@/lib/motor/consultas";
 import { articulo, baseDePrueba, hacer, pesos } from "./base";
 
 const alSector = { tipo: "sector", id: "armado" } as const;
@@ -31,6 +31,14 @@ test("los lotes salen por vencimiento, y uno vencido solo si no queda otro", () 
   expect(b.articulos.de(id)).toMatchObject({ existencia: 2, valor: pesos(200) });
 });
 
+test("un vale dice para cuándo hace falta visto desde hoy", () => {
+  const visto = (para: "hoy" | "mañana" | "esta semana", hoy: string) => paraCuando({ fecha: "2026-12-17T16:20", para }, hoy); // jueves
+  expect(["2026-12-17", "2026-12-18", "2026-12-21"].map((h) => visto("mañana", h))).toEqual(["para mañana", "para hoy", "atrasado"]);
+  expect(["2026-12-17", "2026-12-18"].map((h) => visto("hoy", h))).toEqual(["para hoy", "atrasado"]);
+  expect(["2026-12-17", "2026-12-18", "2026-12-21"].map((h) => visto("esta semana", h))).toEqual(["para esta semana", "para hoy", "atrasado"]);
+  expect(paraCuando({ fecha: "2026-12-18T10:00", para: "mañana" }, "2026-12-19")).toBe("para el lunes");
+});
+
 test("una herramienta se presta y vuelve: no se consume", () => {
   const b = baseDePrueba();
   const id = articulo(b, "HER-ELE", ["AMOLADORA", 115]);
@@ -47,13 +55,13 @@ test("una herramienta se presta y vuelve: no se consume", () => {
 test("lo que el proveedor ya no va a mandar deja de estar en camino", () => {
   const b = baseDePrueba();
   const id = articulo(b, "QS", ["0025", 6]);
-  const { notaId } = hacer(b, "compras", "crearNota", { proveedorId: "P1", renglones: [{ articuloId: id, cantidad: 50, precio: pesos(10) }] });
-  hacer(b, "compras", "avanzarNota", { notaId, a: "para aprobar" });
+  const { notaId } = hacer(b, "panol", "crearNota", { proveedorId: "P1", renglones: [{ articuloId: id, cantidad: 50, precio: pesos(10) }] });
+  hacer(b, "panol", "avanzarNota", { notaId, a: "para aprobar" });
   hacer(b, "administracion", "avanzarNota", { notaId, a: "aprobada" });
-  hacer(b, "compras", "avanzarNota", { notaId, a: "enviada" });
+  hacer(b, "panol", "avanzarNota", { notaId, a: "enviada" });
   hacer(b, "panol", "recibir", { proveedorId: "P1", tipo: "remito", documento: "R1", fechaDocumento: "2026-12-10", notaId, renglones: [{ texto: "RACOR", articuloId: id, segunPapel: 40, cantidad: 40 }] });
   expect(enCamino(b, id)).toBe(10);
-  hacer(b, "compras", "cerrarNota", { notaId });
+  hacer(b, "panol", "cerrarNota", { notaId });
   expect(enCamino(b, id)).toBe(0);
   expect(b.notas.de(notaId).estado).toBe("recibida");
 });

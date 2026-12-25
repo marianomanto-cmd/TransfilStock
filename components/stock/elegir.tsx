@@ -95,10 +95,12 @@ export function BuscarArticulo({ onElegir, muestras, entre, placeholder = "Busca
   );
 }
 
+/** Van al final de la lista: casi siempre retira alguien del taller. */
+const OFICINA = ["Pañol", "Administración", "Dirección"];
 export function ElegirPersona({ valor, onCambio, nombre = "Quién retira", ayuda }: { valor: string; onCambio: (id: string) => void; nombre?: string; ayuda?: string }) {
   const { b } = useStock();
   const personas = b.personas.todas();
-  const sectores = [...new Set(personas.map((p) => p.sector))].sort((x, y) => Number(["Pañol", "Compras", "Administración", "Dirección", "Ingeniería"].includes(x)) - Number(["Pañol", "Compras", "Administración", "Dirección", "Ingeniería"].includes(y)));
+  const sectores = [...new Set(personas.map((p) => p.sector))].sort((x, y) => Number(OFICINA.includes(x)) - Number(OFICINA.includes(y)));
   return (
     <Campo nombre={nombre} ayuda={ayuda}>
       {(id) => (

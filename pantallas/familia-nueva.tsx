@@ -13,7 +13,7 @@ import { useStock } from "@/lib/estado/tienda";
 import { leerNumero } from "@/lib/formato";
 import { catalogoDe } from "@/lib/motor/base";
 import { problemaDeFamilia, quienAprueba } from "@/lib/motor/operaciones/articulos";
-import { quienes } from "@/lib/motor/permisos";
+import { NOMBRE_ROL, quienes } from "@/lib/motor/permisos";
 import { DATOS_COMUNES, comoSeEscribe, prefijoSugerido } from "@/lib/motor/proponer";
 import type { FamiliaNueva } from "@/lib/motor/tipos";
 
@@ -47,7 +47,7 @@ const COMO_SE_CONTROLA: { id: Control; nombre: string; detalle: string }[] = [
 const letras = (t: string) => plano(t).toUpperCase().replace(/[^A-Z0-9]/g, "");
 
 export default function FamiliaNuevaPantalla() {
-  const { b, puedo } = useStock();
+  const { b, yo, puedo } = useStock();
   const { hacer, fallo } = useHacer();
   const [x, setX, borrar] = useBorrador<Propuesta>("familia-nueva", VACIA);
   if (!puedo("familias", "P")) return <SinPermiso quien={quienes(b, "familias", "P")} />;
@@ -71,7 +71,7 @@ export default function FamiliaNuevaPantalla() {
   const sumar = (tramo: Tramo, propio?: boolean) => poner({ datos: [...x.datos, { id: `${tramo.l}${x.datos.reduce((n, d) => Math.max(n, Number(/\d+$/.exec(d.id)?.[0] ?? 0)), 0) + 1}`, tramo, propio }] });
   const lleno = x.datos.length >= MAXIMO;
   const mandar = () => {
-    const r = hacer("solicitar", { tipo: "familia", familia, detalle: x.motivo.trim() || x.nombre.trim() }, { bien: (s) => `Solicitud ${s.numero} enviada`, detalle: `La tiene que aprobar ${quienAprueba(rubro!.grupo)}.`, ruta: (s) => `/solicitudes?ver=${s.solicitudId}` });
+    const r = hacer("solicitar", { tipo: "familia", familia, detalle: x.motivo.trim() || x.nombre.trim() }, { bien: (s) => `Solicitud ${s.numero} enviada`, detalle: `La tiene que aprobar ${NOMBRE_ROL[quienAprueba(b, { grupo: rubro!.grupo, pedidaPor: yo.id })]}.`, ruta: (s) => `/solicitudes?ver=${s.solicitudId}` });
     if (r) borrar();
   };
   return (

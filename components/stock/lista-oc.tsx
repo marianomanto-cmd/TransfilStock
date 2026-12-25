@@ -13,6 +13,7 @@ import { cantidad as cant, leerNumero, plural } from "@/lib/formato";
 import type { Base } from "@/lib/motor";
 import { r3 } from "@/lib/motor/base";
 import { type ContraLista, contraLista, reconocer } from "@/lib/motor/consultas";
+import { quienes } from "@/lib/motor/permisos";
 import type { Articulo, Oc, RenglonLista } from "@/lib/motor/tipos";
 import { Ficha } from "./articulo";
 import { BuscarArticulo, muestrasDe } from "./elegir";
@@ -21,7 +22,7 @@ import { Confirmar, Pie } from "./renglon-entrega";
 const falta = (x: ContraLista) => Math.max(0, r3(x.previsto - x.entregado));
 const sinReservar = (x: ContraLista) => Math.max(0, r3(falta(x) - x.reservado));
 
-/** Lo que Ingeniería previó contra lo que de verdad salió. */
+/** Lo que se previó en la lista contra lo que de verdad salió. */
 export function ListaOc({ oc }: { oc: Oc }) {
   const { b, puedo } = useStock();
   const { hacer, fallo } = useHacer();
@@ -36,7 +37,7 @@ export function ListaOc({ oc }: { oc: Oc }) {
     return (
       <Panel>
         <Vacio Icono={ListChecks} titulo="Sin lista de materiales" accion={corrige && <Boton tono="principal" onClick={() => setEdita(true)}>Cargar la lista</Boton>}>
-          Con la lista se reserva lo que hace falta y se compara lo previsto con lo que se usó. {!corrige && "La carga Ingeniería."}
+          Con la lista se reserva lo que hace falta y se compara lo previsto con lo que se usó. {!corrige && `La carga ${quienes(b, "listas", "O")}.`}
         </Vacio>
       </Panel>
     );
@@ -47,18 +48,18 @@ export function ListaOc({ oc }: { oc: Oc }) {
     hacer(
       "reservar",
       { ocId: oc.id, renglones: paraReservar.map((x) => ({ articuloId: x.articulo.id, cantidad: sinReservar(x) })) },
-      { bien: plural(paraReservar.length, "renglón reservado", "renglones reservados"), detalle: noAlcanza.length ? `Compras ya ve ${noAlcanza.length === 1 ? "el que falta" : `los ${noAlcanza.length} que faltan`}.` : "Hay de todo en el pañol." },
+      { bien: plural(paraReservar.length, "renglón reservado", "renglones reservados"), detalle: noAlcanza.length ? `${noAlcanza.length === 1 ? "El que falta quedó" : `Los ${noAlcanza.length} que faltan quedaron`} en la lista para reponer.` : "Hay de todo en el pañol." },
     );
   return (
     <div className="grid min-w-0 gap-5">
-      {!lista && <Aviso tono="aviso" titulo="Todavía no tiene lista de materiales">Se muestra lo que ya salió. Cuando Ingeniería la cargue, se va a poder comparar.</Aviso>}
+      {!lista && <Aviso tono="aviso" titulo="Todavía no tiene lista de materiales">Se muestra lo que ya salió. Cuando esté cargada, se va a poder comparar.</Aviso>}
       {!!paraReservar.length && reserva && (
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-xl border border-linea bg-hoja px-4 py-4 md:px-5">
           <div className="min-w-0">
             <p className="font-semibold">{nadaReservado ? "La lista todavía no está reservada" : `${plural(paraReservar.length, "renglón", "renglones")} sin reservar`}</p>
             <p className="mt-0.5 max-w-[62ch] text-[15px] text-piedra">
               {noAlcanza.length
-                ? `Hay de todo menos ${noAlcanza.length < 3 ? noAlcanza.map((x) => `${enFrase(x.articulo.descripcion)} (faltan ${cant(x.sinStock, x.articulo.unidad)})`).join(" y ") : `${noAlcanza.length} artículos`}. Al reservar, eso pasa a Compras.`
+                ? `Hay de todo menos ${noAlcanza.length < 3 ? noAlcanza.map((x) => `${enFrase(x.articulo.descripcion)} (faltan ${cant(x.sinStock, x.articulo.unidad)})`).join(" y ") : `${noAlcanza.length} artículos`}. Al reservar, eso queda en la lista para reponer.`
                 : "Hay de todo. Al reservar, nadie más se lo lleva sin saberlo."}
             </p>
           </div>
@@ -70,7 +71,7 @@ export function ListaOc({ oc }: { oc: Oc }) {
       {fallo && <Aviso tono="mal" accion={fallo.seguir}>{fallo.mensaje}</Aviso>}
       {!paraReservar.length && !!noAlcanza.length && (
         <Aviso tono="aviso" titulo={`${noAlcanza.length === 1 ? "Un artículo no alcanza" : `${noAlcanza.length} artículos no alcanzan`} para terminar la lista`} accion={puedo("notas", "P") ? { texto: "Ver qué hay para reponer", ruta: "/reposicion" } : undefined}>
-          Compras ya lo ve entre lo que hay que pedir.
+          Ya está en la lista para reponer.
         </Aviso>
       )}
       <Panel
@@ -182,7 +183,7 @@ function EditorLista({ oc, onListo }: { oc: Oc; onListo: () => void }) {
       </Panel>
       <div className="grid min-w-0 gap-5 lg:sticky lg:top-22">
         <Panel titulo="Para qué sirve">
-          <p className="text-[15px] leading-relaxed text-piedra">Lo que cargues se compara con cada entrega. Con la lista guardada podés reservar, y lo que no haya le aparece a Compras.</p>
+          <p className="text-[15px] leading-relaxed text-piedra">Lo que cargues se compara con cada entrega. Con la lista guardada podés reservar, y lo que no haya pasa a la lista para reponer.</p>
         </Panel>
         {fallo && <Aviso tono="mal" accion={fallo.seguir}>{fallo.mensaje}</Aviso>}
         <Pie>

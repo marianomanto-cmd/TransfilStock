@@ -2,10 +2,8 @@ import { type Base, ErrorDeStock } from "./base";
 import type { Funcion, Nivel, Rol } from "./tipos";
 
 export const ROLES: { id: Rol; nombre: string; hace: string }[] = [
-  { id: "panol", nombre: "Pañol", hace: "Recibe, guarda, entrega y cuenta." },
-  { id: "taller", nombre: "Taller", hace: "Pide material para la máquina que está armando." },
-  { id: "ingenieria", nombre: "Ingeniería", hace: "Aprueba códigos y carga las listas de materiales." },
-  { id: "compras", nombre: "Compras", hace: "Repone lo que falta y sigue las notas de pedido." },
+  { id: "panol", nombre: "Pañol y compras", hace: "Recibe, entrega, cuenta y compra lo que falta." },
+  { id: "taller", nombre: "Taller e ingeniería", hace: "Pide material, carga las listas y aprueba los códigos." },
   { id: "administracion", nombre: "Administración", hace: "Cruza facturas, aprueba conteos y cierra el mes." },
   { id: "direccion", nombre: "Dirección", hace: "Mira cuánto vale el stock y cuánto cuesta cada OC." },
 ];
@@ -40,21 +38,21 @@ export const NOMBRE_NIVEL = Object.fromEntries(NIVELES.map((n) => [n.id, n.nombr
 
 /** Punto de partida. Una letra por rol, en el orden de ROLES. */
 export const MATRIZ: Record<Funcion, string> = {
-  ingresos: "O-VOAV",
-  entregas: "OPPVAV",
-  conteos: "O-VVAV",
-  articulos: "OVAOAV",
-  familias: "P-APAA",
-  listas: "VVOVVV",
-  notas: "P-POAA",
-  cruce: "---OAV",
-  chapa: "VVVVOV",
-  consumo: "VVVVVV",
-  precios: "---VVV",
-  costo: "----VV",
-  cierre: "----AV",
-  importe: "----VV",
-  usuarios: "----VO",
+  ingresos: "OVAV",
+  entregas: "OPAV",
+  conteos: "OVAV",
+  articulos: "OAAV",
+  familias: "PAAA",
+  listas: "VOVV",
+  notas: "OPAA",
+  cruce: "O-AV",
+  chapa: "VVOV",
+  consumo: "VVVV",
+  precios: "V-VV",
+  costo: "--VV",
+  cierre: "--AV",
+  importe: "--VV",
+  usuarios: "--VO",
 };
 
 const ORDEN: Nivel[] = ["-", "V", "P", "O", "A"];

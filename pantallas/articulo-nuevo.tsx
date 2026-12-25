@@ -11,7 +11,7 @@ import type { Valor } from "@/lib/catalogo";
 import { ir, useRuta } from "@/lib/estado/ruta";
 import { useStock } from "@/lib/estado/tienda";
 import { quienAprueba } from "@/lib/motor/operaciones/articulos";
-import { quienes } from "@/lib/motor/permisos";
+import { NOMBRE_ROL, quienes } from "@/lib/motor/permisos";
 
 export default function ArticuloNuevo() {
   const { b, puedo } = useStock();
@@ -33,7 +33,7 @@ export default function ArticuloNuevo() {
 }
 
 function Armar({ familia, valores, lugar, onListo }: { familia?: string; valores?: Valor[]; lugar?: string; onListo: (r: Creado) => void }) {
-  const { puedo } = useStock();
+  const { b, yo, puedo } = useStock();
   const [palabras, setPalabras] = useState(false);
   const de = useArmador({ familia, valores, lugar, onListo });
   const mias = useMisPalabras({ lugar, onListo });
@@ -88,7 +88,7 @@ function Armar({ familia, valores, lugar, onListo }: { familia?: string; valores
             <Placa armado={de.armado!} familia={de.f.p} onTramo={tocar} className="hidden lg:flex" />
             <Repetidos de={de} />
             {de.nuevo && (
-              <Aviso tono="activo" titulo={`${quienAprueba(de.f.rubro.grupo)} tiene que aprobar «${de.nuevo.texto}»`}>
+              <Aviso tono="activo" titulo={`${NOMBRE_ROL[quienAprueba(b, { grupo: de.f.rubro.grupo, pedidaPor: yo.id })]} tiene que aprobar «${de.nuevo.texto}»`}>
                 Mientras tanto entra con un código provisorio. Al aprobarse, toda su historia pasa a {de.armado!.codigo}.
               </Aviso>
             )}

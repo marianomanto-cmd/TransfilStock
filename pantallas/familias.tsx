@@ -14,7 +14,8 @@ import { useStock } from "@/lib/estado/tienda";
 import { plural } from "@/lib/formato";
 import { catalogoDe } from "@/lib/motor/base";
 import { activos } from "@/lib/motor/consultas";
-import { quienes } from "@/lib/motor/permisos";
+import { quienAprueba } from "@/lib/motor/operaciones/articulos";
+import { NOMBRE_ROL, quienes } from "@/lib/motor/permisos";
 
 export default function Familias() {
   const { b, puedo } = useStock();
@@ -130,20 +131,22 @@ function Lista({ familias, cargados, conRubro }: { familias: Familia[]; cargados
 }
 
 function RubroNuevo({ grupo: inicial, onCerrar }: { grupo: "D" | "I"; onCerrar: () => void }) {
+  const { b, yo } = useStock();
   const { hacer, fallo } = useHacer();
   const [nombre, setNombre] = useState("");
   const [detalle, setDetalle] = useState("");
   const [grupo, setGrupo] = useState(inicial);
+  const toca = NOMBRE_ROL[quienAprueba(b, { tipo: "rubro", grupo, pedidaPor: yo.id })];
   return (
     <Hoja
       abierta
       onCerrar={onCerrar}
       titulo="Proponer un rubro"
-      detalle="Un rubro junta familias y ordena la valuación. Lo aprueba Dirección."
+      detalle={`Un rubro junta familias y ordena la valuación. Lo aprueba ${toca}.`}
       pie={
         <Confirmar
           falta={!nombre.trim() ? "Falta el nombre" : !detalle.trim() ? "Contá qué incluye" : ""}
-          onClick={() => hacer("solicitar", { tipo: "rubro", rubro: { id: "", nombre, grupo, detalle }, detalle: nombre }, { bien: (r) => `Solicitud ${r.numero} enviada`, detalle: "La tiene que aprobar Dirección.", ruta: (r) => `/solicitudes?ver=${r.solicitudId}` }) && onCerrar()}
+          onClick={() => hacer("solicitar", { tipo: "rubro", rubro: { id: "", nombre, grupo, detalle }, detalle: nombre }, { bien: (r) => `Solicitud ${r.numero} enviada`, detalle: `La tiene que aprobar ${toca}.`, ruta: (r) => `/solicitudes?ver=${r.solicitudId}` }) && onCerrar()}
         >
           Mandar a aprobar
         </Confirmar>

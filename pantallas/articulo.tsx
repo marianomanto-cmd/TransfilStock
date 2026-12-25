@@ -106,7 +106,7 @@ export default function ArticuloDetalle({ id }: { id?: string }) {
       </Titulo>
 
       {s && (
-        <Aviso tono="activo" titulo="Tiene un código provisorio" accion={puedo("articulos", "P") ? { texto: "Ver la solicitud", ruta: `/solicitudes?ver=${s.id}` } : undefined} className="mb-5">
+        <Aviso tono="activo" titulo="Tiene un código provisorio" accion={puedo("familias", "P") ? { texto: "Ver la solicitud", ruta: `/solicitudes?ver=${s.id}` } : undefined} className="mb-5">
           Lo pidió {b.personas.de(s.pedidaPor).nombre} {hace(s.fecha, hoy)}. Se puede recibir y entregar igual; cuando se apruebe, el código cambia solo.
         </Aviso>
       )}
