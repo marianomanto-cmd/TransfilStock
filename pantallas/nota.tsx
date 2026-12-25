@@ -11,7 +11,7 @@ import { useStock } from "@/lib/estado/tienda";
 import { fechaCorta, hace } from "@/lib/fechas";
 import { cantidad as cant, pesos } from "@/lib/formato";
 import { faltaLlegar, papel } from "@/lib/motor/consultas";
-import { quienes } from "@/lib/motor/permisos";
+import { NOMBRE_ROL, quienes } from "@/lib/motor/permisos";
 import type { NotaPedido, RenglonNota } from "@/lib/motor/tipos";
 
 export default function Nota({ id }: { id?: string }) {
@@ -58,7 +58,7 @@ export default function Nota({ id }: { id?: string }) {
   const { que, boton }: { que: ReactNode; boton?: ReactNode } =
     n.estado === "borrador"
       ? {
-          que: sinPrecio ? "Le faltan precios. Completalos para mandarla a aprobar." : opera ? "Está en borrador. Cuando esté lista, mandala a aprobar." : "Está en borrador. Compras la completa y la manda a aprobar.",
+          que: sinPrecio ? "Le faltan precios. Completalos para mandarla a aprobar." : opera ? "Está en borrador. Cuando esté lista, mandala a aprobar." : `Está en borrador. ${NOMBRE_ROL.panol} la completa y la manda a aprobar.`,
           boton: opera && !sinPrecio && (
             <Boton tono="principal" Icono={Send} onClick={() => pasar("para aprobar", `N.P. ${n.numero} para aprobar`, "La aprueba Administración o Dirección.")}>
               Mandar a aprobar
@@ -69,7 +69,7 @@ export default function Nota({ id }: { id?: string }) {
         ? {
             que: mia ? "La armaste vos, así que la aprueba otra persona de Administración o Dirección." : puedo("notas", "A") ? "Espera tu aprobación." : "Espera que la apruebe Administración o Dirección.",
             boton: puedo("notas", "A") && !mia && (
-              <Boton tono="principal" Icono={Check} onClick={() => pasar("aprobada", `N.P. ${n.numero} aprobada`, "Compras ya la puede mandar.")}>
+              <Boton tono="principal" Icono={Check} onClick={() => pasar("aprobada", `N.P. ${n.numero} aprobada`, `${NOMBRE_ROL.panol} ya se la puede mandar a ${p.nombre}.`)}>
                 Aprobar
               </Boton>
             ),
@@ -85,7 +85,7 @@ export default function Nota({ id }: { id?: string }) {
             }
           : n.estado === "enviada" || n.estado === "recibida en parte"
             ? {
-                que: n.estado === "enviada" ? "El proveedor la tiene. Cuando llegue, el pañol la recibe contra esta nota." : "Llegó una parte. El resto sigue en camino.",
+                que: n.estado === "enviada" ? "El proveedor la tiene. Cuando llegue, se recibe contra esta nota." : "Llegó una parte. El resto sigue en camino.",
                 boton: puedo("ingresos", "O") && (
                   <BotonEnlace href={`/recibir?nota=${n.id}`} tono="principal" Icono={PackagePlus}>
                     Recibir

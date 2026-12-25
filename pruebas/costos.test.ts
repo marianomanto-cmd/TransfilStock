@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { Base } from "@/lib/motor";
-import { comprasDetras, costoOc, equacion, historial } from "@/lib/motor/consultas";
+import { comprasDetras, costoOc, equacion, historial, paraResolver } from "@/lib/motor/consultas";
 import { efecto } from "@/lib/motor/operaciones/compras";
 import { articulo, baseDePrueba, hacer, pesos } from "./base";
 
@@ -18,10 +18,10 @@ function ejemplo() {
     proveedorId: "P1", tipo: "factura", documento: "A 0003-00004310", fechaDocumento: "2026-12-02",
     renglones: [{ texto: "BULON ALLEN 6X40", articuloId: id, segunPapel: 100, cantidad: 100, precio: pesos(200) }],
   }, "2026-12-02T10:00");
-  const { notaId } = hacer(b, "compras", "crearNota", { proveedorId: "P1", renglones: [{ articuloId: id, cantidad: 200, precio: pesos(230) }] }, "2026-12-05T10:00");
-  hacer(b, "compras", "avanzarNota", { notaId, a: "para aprobar" }, "2026-12-05T10:05");
+  const { notaId } = hacer(b, "panol", "crearNota", { proveedorId: "P1", renglones: [{ articuloId: id, cantidad: 200, precio: pesos(230) }] }, "2026-12-05T10:00");
+  hacer(b, "panol", "avanzarNota", { notaId, a: "para aprobar" }, "2026-12-05T10:05");
   hacer(b, "administracion", "avanzarNota", { notaId, a: "aprobada" }, "2026-12-05T11:00");
-  hacer(b, "compras", "avanzarNota", { notaId, a: "enviada" }, "2026-12-05T11:30");
+  hacer(b, "panol", "avanzarNota", { notaId, a: "enviada" }, "2026-12-05T11:30");
   return { b, id, notaId, ver };
 }
 const remito = (b: Base, id: string, notaId: string, cantidad = 200) =>
@@ -115,17 +115,33 @@ describe("el ejemplo de la propuesta", () => {
     const { facturaId } = factura(b, id, notaId, 200, 230);
     const [r] = b.renglonesFactura.por("facturaId", facturaId);
     expect(r).toMatchObject({ estado: "diferencia", motivo: "cantidad", cruzada: 160 });
-    hacer(b, "compras", "resolverCruce", { decisiones: [{ renglonId: r.id, decision: "reclamar faltante" }] });
+    hacer(b, "panol", "resolverCruce", { decisiones: [{ renglonId: r.id, decision: "reclamar faltante" }] });
     expect(b.renglonesFactura.de(r.id)).toMatchObject({ estado: "reclamado", reclamada: 40 });
     expect(b.reclamos.todas()[0]).toMatchObject({ tipo: "faltante", cantidad: 40, importe: pesos(9_200) });
     // Al final lo mandan con otro remito: se cruza solo contra la misma factura.
-    hacer(b, "compras", "resolverReclamo", { reclamoId: b.reclamos.todas()[0].id, resultado: "lo mandan" });
+    hacer(b, "panol", "resolverReclamo", { reclamoId: b.reclamos.todas()[0].id, resultado: "lo mandan" });
     hacer(b, "panol", "recibir", {
       proveedorId: "P1", tipo: "remito", documento: "0003-00012399", fechaDocumento: "2026-12-20", notaId,
       renglones: [{ texto: "BULON ALLEN 6X40", articuloId: id, segunPapel: 40, cantidad: 40 }],
     }, "2026-12-20T10:00");
     expect(b.facturas.de(facturaId).estado).toBe("cruzada");
     expect(b.articulos.de(id)).toMatchObject({ existencia: 300, provisorio: 0 });
+  });
+
+  test("si falla el precio y también la cantidad, cada uno resuelve lo suyo", () => {
+    const { b, id, notaId } = ejemplo();
+    remito(b, id, notaId, 160);
+    const { facturaId } = factura(b, id, notaId);
+    const [r] = b.renglonesFactura.por("facturaId", facturaId);
+    const esperan = () => [false, true].map((aprueba) => paraResolver(b, aprueba).length);
+    expect(r.motivo).toBe("precio y cantidad");
+    expect(esperan()).toEqual([1, 1]);
+    // Quien compra reclama lo que falta: ya no le queda nada, y el precio sigue esperando a Administración.
+    hacer(b, "panol", "resolverCruce", { decisiones: [{ renglonId: r.id, decision: "reclamar faltante" }] });
+    expect(b.renglonesFactura.de(r.id)).toMatchObject({ estado: "diferencia", motivo: "precio" });
+    expect(esperan()).toEqual([0, 1]);
+    hacer(b, "administracion", "resolverCruce", { decisiones: [{ renglonId: r.id, decision: "aprobar" }] });
+    expect(esperan()).toEqual([0, 0]);
   });
 
   test("la factura que llega antes no suma existencia hasta que se cuenta el material", () => {

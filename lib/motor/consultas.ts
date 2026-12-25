@@ -3,7 +3,7 @@ import { type Base, catalogoDe, r3 } from "./base";
 import { leer as leerCodigo } from "./leer";
 import { SINONIMOS, palabras } from "./palabras";
 import { armar, plano } from "@/lib/catalogo";
-import { diasEntre, mes as mesDe, sumarMeses } from "@/lib/fechas";
+import { dia, diaSemana, diasEntre, esHabil, mes as mesDe, mismoDia, sumarDias, sumarHabiles, sumarMeses } from "@/lib/fechas";
 import type { Ajuste, Articulo, Conteo, Destino, Movimiento, NotaPedido, Oc, Recepcion, RenglonNota, TipoMovimiento, Ubicacion, Vale } from "./tipos";
 
 export const anulado = (m: Movimiento) => !!(m.anuladoPor || m.anulaA);
@@ -76,6 +76,14 @@ const ABIERTAS: NotaPedido["estado"][] = ["aprobada", "enviada", "recibida en pa
 export const enCamino = (b: Base, id: string) =>
   r3(suma(b.renglonesNota.por("articuloId", id), (r) => (ABIERTAS.includes(b.notas.de(r.notaId).estado) ? faltaLlegar(r) : 0)));
 export const valeVivo = (v: Vale) => v.estado !== "entregado" && v.estado !== "anulado";
+/** Para cuándo hace falta, visto desde hoy: lo que ayer se pidió «para mañana» hoy es «para hoy». */
+export function paraCuando(v: Pick<Vale, "fecha" | "para">, hoy: string) {
+  if (mismoDia(v.fecha, hoy)) return `para ${v.para}`;
+  let limite = dia(v.fecha);
+  if (v.para === "mañana") limite = sumarHabiles(limite, 1);
+  if (v.para === "esta semana") while (esHabil(sumarDias(limite, 1))) limite = sumarDias(limite, 1);
+  return limite < dia(hoy) ? "atrasado" : limite === dia(hoy) ? "para hoy" : `para el ${diaSemana(limite)}`;
+}
 export const enVales = (b: Base, id: string) =>
   r3(suma(b.renglonesVale.por("articuloId", id), (r) => (valeVivo(b.vales.de(r.valeId)) ? Math.max(0, r.cantidad - r.entregada) : 0)));
 
@@ -474,6 +482,8 @@ export const sinFactura = (b: Base) => b.recepciones.todas().filter((r) => r.tip
 export const sinPapel = (b: Base) => b.recepciones.todas().filter((r) => r.tipo === "interno" && r.estado !== "anulada");
 export const facturadoSinRecibir = (b: Base) => b.renglonesFactura.todas().filter((r) => r.estado === "sin recibir");
 export const conDiferencias = (b: Base) => b.facturas.todas().filter((f) => f.estado === "con diferencias");
+/** Las que esperan algo de quien mira: el faltante lo resuelve quien compra, el precio solo quien aprueba. */
+export const paraResolver = (b: Base, aprueba: boolean) => conDiferencias(b).filter((f) => aprueba || b.renglonesFactura.por("facturaId", f.id).some((r) => r.estado === "diferencia" && r.motivo?.includes("cantidad")));
 
 /** Lo pedido, lo recibido y lo facturado de un renglón, uno al lado del otro. */
 export function tresVias(b: Base, facturaId: string) {

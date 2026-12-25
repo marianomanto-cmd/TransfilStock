@@ -3,7 +3,7 @@ import { Aviso, SinPermiso, Titulo } from "@/components/ui/basicos";
 import { useHacer } from "@/lib/estado/hacer";
 import { useRuta } from "@/lib/estado/ruta";
 import { useStock } from "@/lib/estado/tienda";
-import { quienes } from "@/lib/motor/permisos";
+import { NOMBRE_ROL, quienes } from "@/lib/motor/permisos";
 
 export default function NotaNueva() {
   const { b, hoy, puedo } = useStock();
@@ -13,7 +13,7 @@ export default function NotaNueva() {
   const a = b.articulos.get(consulta.get("articulo"));
   return (
     <>
-      <Titulo atras={{ a: "/notas", texto: "Notas de pedido" }} detalle={puedo("notas", "O") ? "Queda en borrador hasta que la mandes a aprobar." : "Queda en borrador. Compras le pone los precios y la manda a aprobar."}>
+      <Titulo atras={{ a: "/notas", texto: "Notas de pedido" }} detalle={puedo("notas", "O") ? "Queda en borrador hasta que la mandes a aprobar." : `Queda en borrador. ${NOMBRE_ROL.panol} le pone los precios y la manda a aprobar.`}>
         Nueva nota de pedido
       </Titulo>
       {fallo && (

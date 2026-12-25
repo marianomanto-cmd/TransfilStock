@@ -445,7 +445,7 @@ function Listo({ r, articulos, tipo, onOtro }: { r: Resultado<"recibir">; articu
         {!!r.nuevosNombres.length && <Aviso tono="activo">La app aprendió {plural(r.nuevosNombres.length, "nombre nuevo", "nombres nuevos")} de este proveedor: la próxima vez los reconoce sola.</Aviso>}
         {nota && !!faltan.length && (
           <Aviso tono="aviso">
-            De la N.P. {nota.numero} {faltan.length === 1 ? "queda" : "quedan"} {plural(faltan.length, "renglón", "renglones")} por llegar. Compras ya lo ve.
+            De la N.P. {nota.numero} {faltan.length === 1 ? "queda" : "quedan"} {plural(faltan.length, "renglón", "renglones")} por llegar. {faltan.length === 1 ? "Sigue" : "Siguen"} en camino.
           </Aviso>
         )}
       </div>

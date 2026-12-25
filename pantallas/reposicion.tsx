@@ -13,7 +13,7 @@ import { cn } from "@/lib/estilo";
 import { cantidad as cant, pesos, plural } from "@/lib/formato";
 import type { Base } from "@/lib/motor";
 import { type AReponer, aReponer, valeVivo } from "@/lib/motor/consultas";
-import { quienes } from "@/lib/motor/permisos";
+import { NOMBRE_ROL, quienes } from "@/lib/motor/permisos";
 
 /** En qué borrador está ya, para no pedirlo dos veces. */
 const enBorrador = (b: Base, articuloId: string) =>
@@ -49,7 +49,7 @@ export default function Reposicion() {
         ultima
           ? {
               bien: (x) => (notas.length === 1 ? `N.P. ${x.numero} en borrador` : `${notas.length} notas de pedido en borrador`),
-              detalle: puedo("notas", "O") ? "Revisalas y mandalas a aprobar." : "Compras las revisa y las manda a aprobar.",
+              detalle: puedo("notas", "O") ? "Revisalas y mandalas a aprobar." : `${NOMBRE_ROL.panol} las revisa y las manda a aprobar.`,
               ruta: (x) => (notas.length === 1 ? `/notas/${x.notaId}` : "/notas"),
             }
           : {},

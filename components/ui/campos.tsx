@@ -2,7 +2,7 @@ import { Check, ChevronDown, Minus, Plus, Search, X } from "lucide-react";
 import { type InputHTMLAttributes, type KeyboardEvent, type ReactNode, type Ref, type SelectHTMLAttributes, type TextareaHTMLAttributes, useId, useState } from "react";
 import { cn } from "@/lib/estilo";
 import { conDecimales } from "@/lib/catalogo";
-import { leerNumero, numero } from "@/lib/formato";
+import { leerNumero, numero, precioEscrito } from "@/lib/formato";
 import type { Presentacion } from "@/lib/motor/tipos";
 
 const caja = "w-full rounded-lg border border-linea-fuerte bg-hoja text-base text-tinta placeholder:text-tenue hover:border-[#b3aca6] focus:border-tinta focus:ring-1 focus:ring-tinta focus:outline-none disabled:bg-fondo disabled:text-piedra";
@@ -34,7 +34,7 @@ export function EntradaPrecio({ valor, onCambio, moneda = "$", className, ...p }
       <input
         inputMode="decimal"
         autoComplete="off"
-        value={texto ?? (valor ? numero(valor / 100) : "")}
+        value={texto ?? (valor ? precioEscrito(valor) : "")}
         placeholder="0"
         onFocus={(e) => e.target.select()}
         onBlur={() => setTexto(null)}

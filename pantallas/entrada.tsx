@@ -1,4 +1,4 @@
-import { Boxes, Building2, Coins, LibraryBig, PackageMinus, ShoppingCart } from "lucide-react";
+import { Building2, Coins, DraftingCompass, type LucideIcon, Package } from "lucide-react";
 import { Marca, Nombre } from "@/components/cascaron/marca";
 import { Figura } from "@/components/stock/figura";
 import { CATALOGO } from "@/lib/catalogo";
@@ -8,7 +8,7 @@ import { cn } from "@/lib/estilo";
 import { ROLES } from "@/lib/motor/permisos";
 import type { Rol } from "@/lib/motor/tipos";
 
-const ICONO: Record<Rol, typeof Boxes> = { panol: PackageMinus, taller: Boxes, ingenieria: LibraryBig, compras: ShoppingCart, administracion: Building2, direccion: Coins };
+const ICONO: Record<Rol, LucideIcon> = { panol: Package, taller: DraftingCompass, administracion: Building2, direccion: Coins };
 /** Cajones chicos de verdad: familias del catálogo. */
 const CHICOS = "TOAC TUH ARP CHR ROD SOB ENG-ASA CAD-ASA NMRV MTA BOC VESF COR BR CAB-UNI SIN CTT PG PIN-EPO SOL-GAS EPP-GUA ABS-COR HCO-MEC HER-MAN".split(" ");
 
@@ -45,7 +45,7 @@ export function Entrada() {
           const Icono = ICONO[r.id];
           const p = PERSONAS.find((x) => x.usuario && x.rol === r.id)!;
           return (
-            <button key={r.id} type="button" onClick={() => entrar(r.id)} className="cajon cajon-abre col-span-4 flex items-center gap-4 p-3 text-left sm:col-span-3 md:min-h-36 md:flex-col md:items-stretch md:justify-between md:p-4 lg:col-span-4">
+            <button key={r.id} type="button" onClick={() => entrar(r.id)} className="cajon cajon-abre col-span-4 flex items-center gap-4 p-3 text-left sm:col-span-3 md:min-h-36 md:flex-col md:items-stretch md:justify-between md:p-4 lg:col-span-6">
               <span className="etiqueta flex min-w-0 flex-1 items-center gap-3 px-3.5 py-3 md:flex-none">
                 <Icono size={24} strokeWidth={1.8} className="shrink-0" aria-hidden />
                 <span className="min-w-0">

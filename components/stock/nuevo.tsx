@@ -9,6 +9,7 @@ import { useHacer } from "@/lib/estado/hacer";
 import { useStock } from "@/lib/estado/tienda";
 import { lugarSugerido } from "@/lib/motor/consultas";
 import { quienAprueba } from "@/lib/motor/operaciones/articulos";
+import { NOMBRE_ROL } from "@/lib/motor/permisos";
 import type { Articulo } from "@/lib/motor/tipos";
 import { BotonCrear, type Creado, DatosDeFamilia, DatosDePanol, ElegirFamilia, FallaArmador, Placa, Repetidos, comoSeControla, useArmador } from "./armador";
 import { ElegirLugar } from "./elegir";
@@ -17,19 +18,20 @@ import { Confirmar } from "./renglon-entrega";
 
 /** Lo que no entra en ninguna familia se describe con palabras y entra con un código provisorio. */
 export function useMisPalabras({ texto = "", unidad: inicial = "u", lugar: ya, onListo }: { texto?: string; unidad?: string; lugar?: string; onListo: (r: Creado) => void }) {
-  const { b } = useStock();
+  const { b, yo } = useStock();
   const { hacer, fallo } = useHacer();
   const [detalle, setDetalle] = useState(texto);
   const [grupo, setGrupo] = useState<"D" | "I">("D");
   const [unidad, setUnidad] = useState(inicial);
   const [lugar, setLugar] = useState(() => ya ?? lugarSugerido(b, ""));
+  const quien = NOMBRE_ROL[quienAprueba(b, { grupo, pedidaPor: yo.id })];
   const pedir = () => {
-    const r = hacer("solicitar", { tipo: "sin clasificar", detalle, grupo, unidad, ubicacionId: lugar }, { bien: (x) => `Quedó como ${x.codigo}`, detalle: `${quienAprueba(grupo)} le pone el código definitivo. Ya se puede usar.` });
+    const r = hacer("solicitar", { tipo: "sin clasificar", detalle, grupo, unidad, ubicacionId: lugar }, { bien: (x) => `Quedó como ${x.codigo}`, detalle: `${quien} le pone el código definitivo. Ya se puede usar.` });
     if (r?.articuloId) onListo({ articuloId: r.articuloId, codigo: r.codigo!, unidad, provisorio: true });
   };
   const cuerpo = (
     <div className="grid gap-5">
-      <Campo nombre="Qué es" ayuda={`Con las palabras de siempre. Después ${quienAprueba(grupo)} le pone el código.`}>
+      <Campo nombre="Qué es" ayuda={`Con las palabras de siempre. Después ${quien} le pone el código.`}>
         {(id) => <Entrada id={id} value={detalle} onChange={(e) => setDetalle(e.target.value)} placeholder="Soporte de goma para la bomba" />}
       </Campo>
       <div>

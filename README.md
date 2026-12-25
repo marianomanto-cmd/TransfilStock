@@ -7,7 +7,7 @@ Un sistema de stock para un taller metalúrgico, armado para probarlo entero y m
 ## Qué tener en cuenta
 
 - **Todos los datos son inventados**: artículos, precios, personas, clientes y proveedores.
-- No hay usuarios ni contraseñas. Al entrar se elige un puesto (pañol, taller, ingeniería, compras, administración o dirección) y se ve lo que ese puesto puede ver y hacer.
+- No hay usuarios ni contraseñas. Al entrar se elige un puesto (pañol y compras, taller e ingeniería, administración o dirección) y se ve lo que ese puesto puede ver y hacer.
 - Cada visitante trabaja sobre su propia copia, guardada en su navegador. Se puede empezar de nuevo cuando se quiera.
 - La lectura de remitos y facturas está simulada, y no hay conexión con ningún otro sistema.
 

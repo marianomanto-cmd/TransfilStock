@@ -12,6 +12,7 @@ import { catalogoDe } from "@/lib/motor/base";
 import { adivinar } from "@/lib/motor/adivinar";
 import { lugarSugerido } from "@/lib/motor/consultas";
 import { buscarCodigo, parecidos, quienAprueba } from "@/lib/motor/operaciones/articulos";
+import { NOMBRE_ROL } from "@/lib/motor/permisos";
 import type { Articulo } from "@/lib/motor/tipos";
 import { Existencia, Ficha } from "./articulo";
 import { ElegirLugar } from "./elegir";
@@ -345,7 +346,7 @@ export function useArmador({ familia, valores: iniciales, texto, proveedorId, lu
       presentacion: caja.trim() && leerNumero(contenido) ? { nombre: caja.trim(), contenido: leerNumero(contenido)! } : undefined,
     };
     if (nuevo) {
-      const r = hacer("solicitar", { tipo: "valor", familia: f.p, valores, dato: nuevo.dato, clave: nuevo.clave, texto: nuevo.texto, ...datos }, { bien: (x) => `Quedó como ${x.codigo}`, detalle: `Ya se puede usar. ${quienAprueba(f.rubro.grupo)} aprueba «${nuevo.texto}» y el código pasa a ser ${armado.codigo}.` });
+      const r = hacer("solicitar", { tipo: "valor", familia: f.p, valores, dato: nuevo.dato, clave: nuevo.clave, texto: nuevo.texto, ...datos }, { bien: (x) => `Quedó como ${x.codigo}`, detalle: `Ya se puede usar. ${NOMBRE_ROL[quienAprueba(b, { grupo: f.rubro.grupo, pedidaPor: yo.id })]} aprueba «${nuevo.texto}» y el código pasa a ser ${armado.codigo}.` });
       if (r?.articuloId) onListo({ articuloId: r.articuloId, codigo: r.codigo!, unidad: f.u, provisorio: true });
       return;
     }

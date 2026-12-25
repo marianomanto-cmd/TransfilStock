@@ -14,7 +14,7 @@ import { useStock } from "@/lib/estado/tienda";
 import { cn } from "@/lib/estilo";
 import { diaCorto, hace, hora, mismoDia } from "@/lib/fechas";
 import { cantidad as cant, plural } from "@/lib/formato";
-import { elDestino, enCamino, nombreDestino, valeVivo } from "@/lib/motor/consultas";
+import { elDestino, enCamino, nombreDestino, paraCuando, valeVivo } from "@/lib/motor/consultas";
 import { esHerramienta } from "@/lib/motor/operaciones/gestion";
 import type { Vale } from "@/lib/motor/tipos";
 
@@ -24,7 +24,8 @@ export default function DetalleVale({ id }: { id?: string }) {
   const v = b.vales.get(id);
   if (!v) return <NoEsta />;
   const cuando = mismoDia(v.fecha, hoy) ? `hoy a las ${hora(v.fecha)}` : hace(v.fecha, hoy);
-  const propio = v.personaId === yo.id || puedo("entregas", "O");
+  const plazo = paraCuando(v, hoy);
+  const propio = v.personaId === yo.id || v.pedidoPor === yo.id || puedo("entregas", "O");
   return (
     <>
       <Titulo
@@ -39,7 +40,7 @@ export default function DetalleVale({ id }: { id?: string }) {
               <span className="font-medium text-tinta">{nombreDestino(b, v.destino)}</span>
             )}
             . Lo pidió {b.personas.de(v.personaId).nombre}, de {v.sector}, {cuando}
-            {valeVivo(v) && `, para ${v.para}`}.{v.comentario && <span className="mt-1 block">«{v.comentario}»</span>}
+            {valeVivo(v) && (plazo === "atrasado" ? " y está atrasado" : `, ${plazo}`)}.{v.comentario && <span className="mt-1 block">«{v.comentario}»</span>}
           </>
         }
         acciones={
@@ -122,9 +123,11 @@ function Preparar({ v }: { v: Vale }) {
         titulo="Para juntar"
         pegado
         accion={
-          <span className="text-sm text-piedra tabular-nums">
-            {juntos.length} de {con.length}
-          </span>
+          !!con.length && (
+            <span className="text-sm text-piedra tabular-nums">
+              {juntos.length} de {con.length}
+            </span>
+          )
         }
       >
         <ul className="divide-y divide-linea">
@@ -148,7 +151,7 @@ function Preparar({ v }: { v: Vale }) {
         </ul>
         {!!sin.length && (
           <div className="border-t border-linea bg-ambar-claro/40 px-4 py-4 md:px-5">
-            <p className="mb-3 text-[15px] font-medium text-ambar">{sin.length === 1 ? "Esto no hay" : "Estos no hay"}. El vale queda abierto y Compras ya lo ve.</p>
+            <p className="mb-3 text-[15px] font-medium text-ambar">{sin.length === 1 ? "De esto no hay. El vale queda abierto hasta que llegue." : "De estos no hay. El vale queda abierto hasta que lleguen."}</p>
             <ul className="grid gap-3">
               {sin.map((l) => {
                 const a = b.articulos.de(l.articuloId);
@@ -159,7 +162,16 @@ function Preparar({ v }: { v: Vale }) {
                     <Ficha a={a} />
                     <span className="text-[15px]">
                       Piden {cant(r.cantidad - r.entregada, a.unidad)}
-                      <span className="block text-sm text-piedra">{camino ? `${cant(camino, a.unidad)} en camino` : "Todavía no se pidió"}</span>
+                      {camino ? (
+                        <span className="block text-sm text-piedra">{cant(camino, a.unidad)} en camino</span>
+                      ) : (
+                        <span className="block text-sm text-piedra">
+                          Todavía no se pidió.{" "}
+                          <Enlace href={`/notas/nueva?articulo=${a.id}${v.destino.tipo === "oc" ? `&oc=${v.destino.id}` : ""}`} className="font-medium text-tinta underline underline-offset-3">
+                            Pedirlo
+                          </Enlace>
+                        </span>
+                      )}
                     </span>
                   </li>
                 );

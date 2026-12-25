@@ -7,13 +7,13 @@ import { useRuta } from "@/lib/estado/ruta";
 import { useStock } from "@/lib/estado/tienda";
 import { hace, hora, mismoDia } from "@/lib/fechas";
 import { plural } from "@/lib/formato";
-import { nombreDestino, valeVivo, valesSinStock } from "@/lib/motor/consultas";
+import { nombreDestino, paraCuando, valeVivo, valesSinStock } from "@/lib/motor/consultas";
 
 export default function Vales() {
   const { b, hoy, yo, puedo } = useStock();
   const { consulta } = useRuta();
   const deTaller = yo.rol === "taller";
-  const todos = b.vales.todas().filter((v) => !deTaller || v.sector === yo.sector);
+  const todos = b.vales.todas();
   const vivos = todos.filter(valeVivo);
   const ver = consulta.get("ver") ?? "pendientes";
   const filas = (ver === "pendientes" ? vivos : todos.filter((v) => !valeVivo(v))).slice().reverse();
@@ -21,7 +21,7 @@ export default function Vales() {
   return (
     <>
       <Titulo
-        detalle={deTaller ? `Lo que pidió ${yo.sector}.` : "Lo que pide el taller para cada máquina."}
+        detalle={deTaller ? "Lo que pediste para cada máquina, y cómo viene." : "Lo que pide el taller para cada máquina."}
         acciones={
           puedo("entregas", "P") && (
             <BotonEnlace href="/vales/nuevo" tono={deTaller ? "principal" : "normal"} Icono={Plus}>
@@ -78,7 +78,7 @@ export default function Vales() {
               movil: "detalle",
             },
             { titulo: "Pedido", movil: "no", className: "whitespace-nowrap", valor: (v) => v.fecha, celda: (v) => (mismoDia(v.fecha, hoy) ? `Hoy ${hora(v.fecha)}` : hace(v.fecha, hoy)) },
-            { titulo: "Lo necesita", movil: "no", valor: (v) => v.para, celda: (v) => (valeVivo(v) ? v.para : "") },
+            { titulo: "Lo necesita", movil: "no", valor: (v) => (valeVivo(v) ? paraCuando(v, hoy) : ""), celda: (v) => (valeVivo(v) ? paraCuando(v, hoy).replace("para ", "") : "") },
             { titulo: "Estado", movil: "extremo", valor: (v) => v.estado, celda: (v) => <EstadoVale v={v} /> },
           ]}
         />

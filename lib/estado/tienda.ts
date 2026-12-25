@@ -14,7 +14,7 @@ import type { Funcion, Nivel, Persona } from "@/lib/motor/tipos";
 const CLAVE = "transfilstock.demo";
 const CLAVE_PERSONA = "transfilstock.persona";
 /** Se sube cuando cambian los datos de arranque y lo guardado deja de servir. */
-const VERSION = 1;
+const VERSION = 2;
 
 interface Hecha {
   id: string;

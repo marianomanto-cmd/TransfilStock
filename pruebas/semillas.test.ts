@@ -8,6 +8,7 @@ import * as q from "@/lib/motor/consultas";
 import { paraHoy } from "@/lib/motor/hoy";
 import { leer } from "@/lib/motor/leer";
 import { catalogoDe } from "@/lib/motor/base";
+import { ROLES } from "@/lib/motor/permisos";
 
 // Un jueves cualquiera, principio y fin de mes, un domingo, un 29 de febrero.
 const DIAS = ["2026-12-24", "2027-01-01", "2027-01-31", "2027-03-01", "2027-05-16", "2027-08-30", "2028-02-29"];
@@ -39,7 +40,16 @@ describe.each(DIAS)("la demo abierta el %s", (hoy) => {
     expect(q.prestamosVencidos(b, hoy)).toHaveLength(1);
     for (const e of ["borrador", "para aprobar", "aprobada", "enviada"]) expect(b.notas.todas().some((n) => n.estado === e)).toBe(true);
     expect(b.solicitudes.todas().filter((s) => s.estado === "para aprobar").map((s) => s.tipo)).toEqual(["familia", "sin clasificar"]);
-    for (const p of b.personas.todas().filter((x) => x.usuario)) expect(paraHoy(b, p, hoy).length).toBeGreaterThan(0);
+    for (const p of b.personas.todas().filter((x) => x.usuario))
+      for (const { titulo, lista } of paraHoy(b, p, hoy)) {
+        expect(lista.length, `${p.nombre}: ${titulo}`).toBeGreaterThan(0);
+        expect(new Set(lista.map((x) => x.id)).size).toBe(lista.length);
+      }
+  });
+
+  test("hay una persona por puesto, y el recorrido pasa por los cuatro", () => {
+    expect(b.personas.todas().filter((p) => p.usuario).map((p) => p.rol)).toEqual(ROLES.map((r) => r.id));
+    expect(ROLES.every((r) => PRUEBAS.some((p) => p.rol === r.id))).toBe(true);
   });
 
   test("el vale 0231 se puede entregar entero", () => {

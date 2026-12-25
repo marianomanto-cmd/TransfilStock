@@ -27,6 +27,8 @@ export const precio = (centavos: number) => {
   const redondo = Math.abs(n - Math.round(n)) < 0.005 || Math.abs(n) >= 10_000;
   return `${n < 0 ? "−" : ""}$${_}${(redondo ? entero : dosDecimales).format(Math.abs(redondo ? Math.round(n) : n))}`;
 };
+/** El precio adentro de un campo, sin el signo: 1.250 o 1.250,50. */
+export const precioEscrito = (centavos: number) => (centavos % 100 ? dosDecimales : entero).format(centavos / 100);
 export const pesosConSigno = (centavos: number) => (centavos > 0 ? "+" : "") + pesos(centavos);
 /** $ 12,4 M: para los ejes de un gráfico */
 export const pesosCorto = (centavos: number) => {

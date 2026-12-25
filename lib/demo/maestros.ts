@@ -4,8 +4,6 @@ import type { CostoExterno, IngresoChapa, Oc, Persona, Plancha, Proveedor, Secto
 export const PERSONAS: Persona[] = [
   { id: "lino", nombre: "Lino Barrera", rol: "panol", sector: "Pañol", usuario: true },
   { id: "tadeo", nombre: "Tadeo Ochoa", rol: "taller", sector: "Armado", usuario: true },
-  { id: "irina", nombre: "Irina Salcedo", rol: "ingenieria", sector: "Ingeniería", usuario: true },
-  { id: "brenda", nombre: "Brenda Luque", rol: "compras", sector: "Compras", usuario: true },
   { id: "olga", nombre: "Olga Maidana", rol: "administracion", sector: "Administración", usuario: true },
   { id: "fermin", nombre: "Fermín Cisterna", rol: "direccion", sector: "Dirección", usuario: true },
   { id: "tobias", nombre: "Tobías Lascano", rol: "taller", sector: "Soldadura", usuario: false },
